@@ -123,7 +123,18 @@ func (a *App) RecordingInfo() map[string]any {
 	return recInfoLocked()
 }
 
-// OpenRecordingDir 返回录音目录，前端可以拿来提示路径。
+// RecordingDir 返回录音目录，前端可以拿来提示路径。
 func (a *App) RecordingDir() string {
 	return filepath.Join(dataDir(), "录音")
+}
+
+// OpenRecordingDir 在资源管理器里打开录音目录：录完找不到文件的人多半是
+// 不知道放哪儿了，录制按钮旁边直接给一个入口。失败回原因，成功回空串。
+func (a *App) OpenRecordingDir() string {
+	dir := a.RecordingDir()
+	_ = os.MkdirAll(dir, 0o755)
+	if err := openInExplorer(dir); err != nil {
+		return err.Error()
+	}
+	return ""
 }

@@ -44,6 +44,11 @@ func (a *App) ensureProxy() string {
 		mux.HandleFunc("/a", handleAudioProxy)
 		// 浏览器放不了的封装（ALAC / APE 等）走这里用内置 ffmpeg 现转成 mp3
 		mux.HandleFunc("/t", handleTranscode)
+		// 前端启动计时：走 HTTP 而不是桥接（桥接对新方法有过静默失败）
+		mux.HandleFunc("/timing", handleTiming)
+		// 桌面歌词窗滚轮调字号 / 双击关窗：那扇窗是另一个页面，窄口子最稳
+		mux.HandleFunc("/desklrc/zoom", handleDlZoom)
+		mux.HandleFunc("/desklrc/off", handleDlOff)
 		// 内置黑胶封面池：前端 cover 为空时按曲目 id 挑一张（/cover/vinyl-0N.jpg）
 		mux.HandleFunc("/cover/", handleCover)
 		// 界面也从这个真实 origin 提供。about:blank（NavigateToString）

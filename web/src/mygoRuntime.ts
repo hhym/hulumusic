@@ -767,10 +767,14 @@ function makeHost(id: string, dataDir: string): AnyObj {
         } catch { /* 删不了就算了，插件只是清缓存 */ }
       }
     },
-    // 独立窗口里登录并读 cookie：WebView 里做不到（跨域读不到 Cookie，
-    // 插件换成网页登录时请把 Sign-in Method 改成 qr 走扫码）
-    webSignIn: async () => {
-      throw new Error('这个播放器不支持网页登录，请在插件设置里把登录方式改成 qr（扫码）')
+    // 网页登录：后端开一扇独立隔离会话窗口打开登录页，轮询到 Until 列出的 Cookie
+    // 都齐了，把整段 Cookie 头带回给插件（115 这类只能网页扫码的服务）。
+    webSignIn: async (opts: any) => {
+      const app: any = bridge()
+      if (!app?.WebSignIn) throw new Error('后端缺少网页登录能力')
+      const cookie: any = await app.WebSignIn(
+        opts?.url || '', opts?.cookiesOf || '', opts?.until || [], opts?.userAgent || '')
+      return { cookie: String(cookie || '') }
     },
     waitForRedirect: async () => {
       throw new Error('这个播放器不支持浏览器跳转回环登录，请改用扫码登录')

@@ -43,6 +43,10 @@ type Plugin struct {
 	Kind        string   `json:"kind"`
 	Navigation  string   `json:"navigation"`
 	Actions     []string `json:"actions"`
+	// MinVersion 是插件自己声明的最低程序版本（plugin.json 的 minAppVersion）；
+	// NeedUpdate 表示本机版本太旧，装上/启用也跑不起来，界面上给个提示。
+	MinVersion string `json:"minVersion"`
+	NeedUpdate bool   `json:"needUpdate"`
 }
 
 func pluginsDir() string {

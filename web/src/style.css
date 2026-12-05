@@ -507,6 +507,7 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .mk-card.on{border-color:var(--acc);opacity:.92}
 .mk-top{display:flex;align-items:baseline;gap:8px}
 .mk-top b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-avatar{width:18px;height:18px;border-radius:5px;object-fit:cover;flex:0 0 auto;align-self:center}
 .mk-ver{font-size:11px;color:var(--dim);flex:0 0 auto}
 .mk-desc{font-size:12px;color:var(--dim);line-height:1.55;min-height:34px}
 .mk-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -2831,14 +2832,37 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 
 
 /* ── 桌面歌词（独立窗口，透明 + 置顶，窗口自己只有一行字） ── */
-.dl-root{height:100vh;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:0 18px;
-  --app-region:drag;user-select:none;cursor:default}
-.dl-title{font:11px/14px "Microsoft YaHei",sans-serif;color:rgba(160,220,255,.65);
+/* 透明是窗口级的，页面这边铺一块半透明深色底板：桌面底色千变万化，
+   只靠字描边，压在浅色网页上就糊成一片。6px 内缩让底板和窗口边缘留缝，
+   看起来是「一块字幕」，不是「一扇窗口」。 */
+.dl-root{position:fixed;inset:0;display:flex;padding:6px;background:transparent;
+  --app-region:no-drag;user-select:none;cursor:default}
+.dl-plate{position:relative;flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+  justify-content:center;gap:2px;padding:8px 34px 8px 22px;border-radius:12px;
+  background:rgba(12,16,24,.52);box-shadow:0 3px 14px rgba(0,0,0,.28)}
+/* 全窗 drag 会被 Windows 当成标题栏：双击先最大化、再触发页面的收窗，
+   顺带把 1936×1056 那种尺寸记进 desklrc-win.json。只留左边这条竖条可拖。 */
+.dl-grip{position:absolute;left:0;top:0;bottom:0;width:16px;border-radius:12px 0 0 12px;
+  --app-region:drag;cursor:move;display:flex;align-items:center;justify-content:center}
+.dl-grip::after{content:"";width:4px;height:34px;border-radius:2px;background:rgba(255,255,255,.26)}
+.dl-plate:hover .dl-grip::after{background:rgba(255,255,255,.55)}
+/* 关闭键平时几乎透明，鼠标进窗才显出来，免得整天压在歌词旁边 */
+.dl-x{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:20px;height:20px;
+  padding:0;border:0;border-radius:50%;background:transparent;color:#fff;opacity:.22;
+  font:14px/1 system-ui,sans-serif;cursor:pointer;--app-region:no-drag;
+  display:flex;align-items:center;justify-content:center}
+.dl-plate:hover .dl-x{opacity:.8}
+.dl-x:hover{background:rgba(255,255,255,.2);opacity:1}
+.dl-title{font:11px/14px "Microsoft YaHei",sans-serif;color:rgba(190,225,255,.72);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.8)}
-.dl-line{font:700 30px/36px "Microsoft YaHei","SimHei",sans-serif;color:#5dff9b;letter-spacing:1px;
-  text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+/* 字号由页面内联给定（Go 侧记住的那个值），行高跟着字号走 —— 写死 36px 的
+   行高在 40px 字下会把字切掉上下边。装不下的长句由页面量宽度后 scale() 缩，
+   所以不再靠省略号截断。 */
+.dl-line{font-weight:700;line-height:1.2;color:#5dff9b;letter-spacing:1px;
+  display:block;width:100%;transform-origin:50% 50%;
+  text-align:center;white-space:nowrap;overflow:hidden;
   text-shadow:0 0 6px rgba(0,0,0,.95),0 2px 3px rgba(0,0,0,.9)}
-.dl-line.dim{color:rgba(190,210,230,.55);font-weight:400;font-size:22px}
+.dl-line.dim{color:rgba(214,228,242,.8);font-weight:400}
 
 /* 歌词字号倍数（--lrc-k，1 = 100%）：标题栏上的 A−/百分比/A+ 与 Ctrl+滚轮都改它 */
 .sk-lrc-k{min-width:38px;font-size:10.5px;color:#9aa3e8;letter-spacing:.3px}

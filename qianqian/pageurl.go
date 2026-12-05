@@ -10,3 +10,10 @@ func (a *App) PageURL() string {
 	}
 	return proxyRoot + "/"
 }
+
+// SetPageURL 记下界面地址（主窗和桌面歌词窗共用同一个 origin）。
+func (a *App) SetPageURL(u string) {
+	a.mu.Lock()
+	a.pageURL = u
+	a.mu.Unlock()
+}

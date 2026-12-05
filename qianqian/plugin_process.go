@@ -90,10 +90,11 @@ func (a *App) RunProcess(bin string, args []string, timeoutSec int) (ProcessResu
 	if strings.TrimSpace(bin) == "" {
 		return ProcessResult{}, "没有指定要运行的程序"
 	}
-	base := strings.ToLower(filepath.Base(bin))
+	bin = resolveExecPath(bin)
+	base := strings.ToLower(strings.TrimSuffix(filepath.Base(bin), ".exe"))
 	// 内置 ffmpeg：插件（或用户在设置里）写的 ffmpeg / ffmpeg.exe 在本机找不到时，
 	// 用播放器自带的那份解压出来跑，用户不用再自己装系统 ffmpeg。
-	if base == "ffmpeg" || base == "ffmpeg.exe" {
+	if base == "ffmpeg" {
 		if p, ok := resolveFFmpeg(bin); ok {
 			bin = p
 		}
@@ -106,7 +107,7 @@ func (a *App) RunProcess(bin string, args []string, timeoutSec int) (ProcessResu
 	}
 	// ffmpeg 是内置能力，直接放行；其它程序（现在是 node）要用户明确授权，
 	// 否则插件等于拿到了任意命令执行权限。
-	if base != "ffmpeg" && base != "ffmpeg.exe" {
+	if base != "ffmpeg" {
 		if !a.loadSettings().AllowPluginProcess {
 			return ProcessResult{}, "插件要运行 " + filepath.Base(bin) +
 				"，但设置里的「允许插件运行本机程序」还没打开（设置 → 插件权限）"

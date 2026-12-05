@@ -1,5 +1,7 @@
 package qianqian
 
+import "time"
+
 // 迷你浮卡：窗口缩成 348x124 并置顶。MyGo 的窗口是透明无边框的，
 // 圆角与阴影交给页面里的 CSS（.mini-card / .mini-player），不再像
 // Win32 那版那样用 SetWindowRgn 裁轮廓。
@@ -84,12 +86,23 @@ func (a *App) FitWindowWidth(w int) string {
 	if w > maxW {
 		w = maxW
 	}
-	if w >= minW {
-		a.win.SetMinimumSize(minW, minH)
-	} else {
+	narrow := w < minW
+	if narrow {
 		a.win.SetMinimumSize(0, 0)
+	} else {
+		a.win.SetMinimumSize(minW, minH)
 	}
 	_, h := a.win.Size()
+	if h <= 0 {
+		h = deskH
+	}
 	a.win.SetSize(w, h)
+	if narrow {
+		// 放开最小尺寸后系统有时还把第一次 SetSize 夹回 460，隔一拍再来一次就老实了
+		go func() {
+			time.Sleep(120 * time.Millisecond)
+			a.win.SetSize(w, h)
+		}()
+	}
 	return ""
 }

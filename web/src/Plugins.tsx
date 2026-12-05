@@ -17,6 +17,8 @@ type Plugin = {
   description: string
   enabled: boolean
   compatible: boolean
+  minVersion?: string
+  needUpdate?: boolean
   size: number
   installedAt: string
   file: string
@@ -73,6 +75,19 @@ type MarketItem = {
   source?: string
 }
 
+// 在线市场条目：后端 PluginMarketOnline 从 GitHub 搜回来的一条仓库
+type OnlineItem = {
+  repo: string
+  id: string
+  name: string
+  owner: string
+  avatar: string
+  description: string
+  url: string
+  stars: number
+  installed: boolean
+}
+
 // 市场清单同样是 (数组, 错误串) 两个返回值，包一层拆出来
 async function callMarket(): Promise<{ list: MarketItem[]; err: string }> {
   const app = bridge()
@@ -104,6 +119,15 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
   const [installing, setInstalling] = useState('')
   const [marketLoading, setMarketLoading] = useState(false)
   const [marketDir, setMarketDir] = useState('')
+
+  // 在线市场（GitHub 上带 mygo-music-plugin 话题的仓库）
+  const [online, setOnline] = useState<OnlineItem[]>([])
+  const [onlineErr, setOnlineErr] = useState('')
+  const [onlineKw, setOnlineKw] = useState('')
+  const [onlineLoading, setOnlineLoading] = useState(false)
+  const [onlinePage, setOnlinePage] = useState(1)
+  const [onlineMore, setOnlineMore] = useState(false)
+  const [onlineInstalling, setOnlineInstalling] = useState('')
 
 
   // 当前音源：跟主界面共用 localStorage 的 qqqt-home-plugin，改完发事件让左侧下拉同步
@@ -230,6 +254,46 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
       setMarketErr(String(e?.message || e))
     } finally {
       setInstalling('')
+    }
+  }
+
+  // 在线市场：page=1 重新搜，>1 追加下一页
+  async function loadOnline(page = 1, append = false) {
+    const app: any = bridge()
+    if (!app?.PluginMarketOnline) { setOnlineErr('这版后端没有在线市场'); return }
+    setOnlineLoading(true); setOnlineErr('')
+    try {
+      const r: any = await app.PluginMarketOnline(onlineKw.trim(), page)
+      const obj = Array.isArray(r) ? r[0] || {} : r || {}
+      const list: OnlineItem[] = Array.isArray(obj.list) ? obj.list : []
+      setOnline(append ? (prev) => [...prev, ...list] : list)
+      setOnlinePage(page)
+      setOnlineMore(!!obj.more)
+      if (obj.err) setOnlineErr(String(obj.err))
+    } catch (e: any) {
+      setOnlineErr(String(e?.message || e))
+    } finally {
+      setOnlineLoading(false)
+    }
+  }
+
+  // 在线条目点「安装」：直接从仓库拉 main / master 分支装上
+  async function installRepo(it: OnlineItem) {
+    if (onlineInstalling) return
+    const app: any = bridge()
+    if (!app?.InstallPluginRepo) { setOnlineErr('这版后端不能从仓库装'); return }
+    setOnlineInstalling(it.repo); setOnlineErr('')
+    try {
+      const raw: any = await app.InstallPluginRepo(it.repo)
+      const r = Array.isArray(raw) ? {plugins: raw[0], err: raw[1]} : raw || {}
+      if (Array.isArray(r.plugins)) { setList(r.plugins); onChanged?.() }
+      if (r.err) setOnlineErr(String(r.err))
+      else flash('已装好「' + it.name + '」')
+      await loadOnline(1, false)
+    } catch (e: any) {
+      setOnlineErr(String(e?.message || e))
+    } finally {
+      setOnlineInstalling('')
     }
   }
 
@@ -505,6 +569,59 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
       </section>
 
       <section className="set-card">
+        <div className="mk-head">
+          <h3>在线插件（GitHub） <span className="cnt">{online.length}</span></h3>
+          <div className="mk-tools">
+            <input
+              value={onlineKw}
+              placeholder="搜插件名，留空就按 star 排"
+              onChange={(e) => setOnlineKw(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && loadOnline(1, false)}
+            />
+            <button className="ghost-btn" onClick={() => loadOnline(1, false)} disabled={onlineLoading}>
+              {onlineLoading ? '…' : '搜索'}
+            </button>
+          </div>
+        </div>
+        <p className="hint">
+          GitHub 上打了 <code>mygo-music-plugin</code> 话题的仓库，按 star 排序，点「安装」直接从仓库的
+          main 分支拉下来装好。匿名搜索每小时 60 次，刷太勤会被限速。
+        </p>
+        {onlineErr && <div className="err-msg">{onlineErr}</div>}
+        {online.length === 0 && !onlineLoading && (
+          <div className="empty small">点「搜索」看看 GitHub 上有哪些插件。</div>
+        )}
+        <div className="mk-grid">
+          {online.map((it) => (
+            <div className={'mk-card' + (it.installed ? ' on' : '')} key={it.repo}>
+              <div className="mk-top">
+                {it.avatar ? <img className="mk-avatar" src={it.avatar} alt="" loading="lazy" /> : null}
+                <b title={it.repo}>{it.name}</b>
+                <span className="mk-ver">★ {it.stars}</span>
+              </div>
+              <div className="mk-desc">{it.description || '—'}</div>
+              <div className="mk-tags">
+                <span className="tag">{it.owner}</span>
+                <a className="mk-size" href={it.url} target="_blank" rel="noreferrer">仓库</a>
+              </div>
+              <button
+                className={'mk-btn' + (it.installed ? ' done' : '')}
+                disabled={!!onlineInstalling || it.installed}
+                onClick={() => installRepo(it)}
+              >
+                {onlineInstalling === it.repo ? '安装中…' : it.installed ? '已安装' : '安装'}
+              </button>
+            </div>
+          ))}
+        </div>
+        {onlineMore && (
+          <button className="ghost-btn" onClick={() => loadOnline(onlinePage + 1, true)} disabled={onlineLoading}>
+            更多
+          </button>
+        )}
+      </section>
+
+      <section className="set-card">
         <h3>安装 MyGo 插件 <span className="plug-kind">MyGo</span></h3>
         <p className="hint">
           MyGo 是「目录 + <code>plugin.json</code> + <code>index.js</code>」的规范，
@@ -558,6 +675,7 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
                   {p.version ? <span className="plug-ver">v{p.version}</span> : null}
                   <span className="plug-kind">{p.kind === 'musicfree' ? 'MusicFree' : 'MyGo'}</span>
                   {!p.compatible && <span className="plug-off" title="读不出可执行导出">不兼容</span>}
+                  {p.needUpdate && <span className="plug-off" title={'这个插件要求 ' + (p.minVersion || '更新的版本') + '，先更新程序'}>需更新</span>}
                   {!p.enabled && <span className="plug-off">已关闭</span>}
                 </div>
                 <div className="plug-sub">

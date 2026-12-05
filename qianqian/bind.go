@@ -362,12 +362,14 @@ func (x API) StopRecording() (map[string]any, error) {
 	return x.App.StopRecording()
 }
 
+// RecordingDir 录音目录路径。
+func (x API) RecordingDir() string { return x.App.RecordingDir() }
+
+// OpenRecordingDir 打开「录音」目录（录制按钮旁边的入口用）。
+func (x API) OpenRecordingDir() string { return x.App.OpenRecordingDir() }
+
 func (x API) RecordingInfo() map[string]any {
 	return x.App.RecordingInfo()
-}
-
-func (x API) RecordingDir() string {
-	return x.App.RecordingDir()
 }
 
 func (x API) GetSettings() Settings {

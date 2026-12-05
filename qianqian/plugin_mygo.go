@@ -364,6 +364,11 @@ func (a *App) installPluginDir(src string) (string, error) {
 	if !safePluginID(id) {
 		return "", fmt.Errorf("plugin.json 里的 id 不合法：只允许字母、数字、下划线、减号和中文")
 	}
+	// 上游规范里的 minAppVersion：比本机版本还新的插件装上也是白装，
+	// 直接说清楚要更新，而不是等它跑起来才报 undefined is not a function。
+	if need := strings.TrimSpace(m.MinAppVersion); need != "" && versionLess(appVersion, need) {
+		return "", fmt.Errorf("这个插件要求 %s 以上，当前是 %s，先更新程序", need, appVersion)
+	}
 	dst := pluginDir(id)
 	if err := os.RemoveAll(dst); err != nil {
 		return "", err
@@ -610,6 +615,7 @@ func scanMyGoPlugins(state map[string]bool) []Plugin {
 		if fi != nil {
 			installed = fi.ModTime().Format("2006-01-02 15:04")
 		}
+		minV := strings.TrimSpace(m.MinAppVersion)
 		out = append(out, Plugin{
 			ID:          id,
 			Name:        name,
@@ -619,6 +625,8 @@ func scanMyGoPlugins(state map[string]bool) []Plugin {
 			Description: desc,
 			Enabled:     state[id],
 			Compatible:  true,
+			MinVersion:  minV,
+			NeedUpdate:  minV != "" && versionLess(appVersion, minV),
 			Size:        size,
 			InstalledAt: installed,
 			File:        m.Main,

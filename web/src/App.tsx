@@ -142,6 +142,26 @@ function loadPlaylists(): Playlist[] {
 const G = () => (window as any).go?.main?.App
 
 
+// deskLrcOpen 问 Go 侧「桌面歌词窗现在到底开着没有」。返回 null 表示问不到
+//（老版本没这个方法），调用方自己退回本地状态。
+async function deskLrcOpen(app: any): Promise<boolean | null> {
+  try {
+    const v: any = await app?.DeskLrcState?.()
+    if (typeof v === 'boolean') return v
+    if (Array.isArray(v) && typeof v[0] === 'boolean') return v[0]
+    return null
+  } catch { return null }
+}
+
+// mark 打一个启动计时点到 qqjt-boot.log（后端 /timing）。首屏慢的时候靠这几行
+// 就知道是插件、收藏库还是本地曲库在吃时间；打点失败绝不影响任何流程。
+const mark = (label: string) => {
+  try {
+    const t = Math.round(performance.now())
+    fetch(`/timing?s=${encodeURIComponent(label + ' t=' + t + 'ms')}`, {cache: 'no-store'}).catch(() => {})
+  } catch { /* 忽略 */ }
+}
+
 // Wails 把 Go 的 (数据, 错误) 双返回值合并成"单值 union"：
 // 成功时直接返回数据，失败时返回错误字符串。绝不能按 [data, err] 解构，
 // 否则解构出来的"err"其实是数据里的元素（曾导致把 Track 对象渲染进 JSX 而崩）。
@@ -170,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.1.8'
+const BUILD_TAG = '3.1.9'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -692,12 +712,17 @@ export default function App() {
   }, [])
 
   useEffect(() => {
+    mark('mount')
     refreshPlugins()
-    call<Track[]>('Library').then((l) => setLib(toArr<Track>(l))).catch(() => {})
+    mark('library start')
+    call<Track[]>('Library')
+      .then((l) => { setLib(toArr<Track>(l)); mark('library') })
+      .catch(() => {})
     call<Station[]>('Stations').then((s) => setStations(toArr<Station>(s))).catch(() => {})
     // 设置页保存的偏好：启动页、音量、主题
     call<any>('GetSettings')
       .then((st: any) => {
+        mark('settings')
         if (!st || typeof st !== 'object') return
         setSettings(st)
         if (st.defaultTab && ['search', 'library', 'radio', 'podcast', 'local', 'plugins', 'settings'].includes(st.defaultTab)) {
@@ -1235,6 +1260,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         if (!tracks.length) return
         const total = Number(scan.total) || tracks.length
         setLocalTracks(tracks)
+        mark(`local head cached=${scan.cached ? 1 : 0} n=${tracks.length}/${total}`)
+        requestAnimationFrame(() => setTimeout(() => mark(`local paint rows=${Math.min(120, tracks.length)}`), 0))
         const at = Number(scan.builtAt) || 0
         const when = at ? new Date(at * 1000).toLocaleString() : ''
         setLocalInfo(`本地曲库 ${total} 首` + (scan.cached ? `（索引缓存${when ? ' · ' + when : ''}）` : ''))
@@ -1251,6 +1278,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             const add = more.filter((x) => !seen.has(x.id))
             return add.length ? prev.concat(add) : prev
           })
+          mark(`local page off=${off}/${total}`)
           await new Promise((res) => setTimeout(res, 0))
         }
       } catch { /* 后端没有这个方法（老版本）就退回手动扫 */ }
@@ -1437,7 +1465,11 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     const app: any = G()
     if (!app?.DeskLrc) { setErr('这个版本没有桌面歌词'); return }
     try {
-      const r: any = await app.DeskLrc(!deskLrc)
+      // 以 Go 侧真实窗口状态为准：双击 / × 收窗走的是 HTTP，不经过这里，
+      // deskLrc 这个 state 会停在 true，表现为得点两次才重新开窗。
+      const truth = await deskLrcOpen(app)
+      const open = truth === null ? deskLrc : truth
+      const r: any = await app.DeskLrc(!open)
       const v = Array.isArray(r) ? r[0] : r
       setDeskLrc(!!v)
       try { localStorage.setItem('qqjt-desklrc', v ? '1' : '0') } catch { /* 忽略 */ }
@@ -1463,17 +1495,27 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     let gone = false
     const app: any = G()
     if (!app?.DeskLrc) return
+    // 主窗重新拿到焦点时对一次状态：歌词窗那边双击收掉后这里收不到通知。
+    const sync = async () => {
+      const st = await deskLrcOpen(app)
+      if (!gone && st !== null) setDeskLrc(st)
+    }
     try {
-      if (localStorage.getItem('qqjt-desklrc') === '1') {
+      // 后端窗口可能还开着（刷新页面不会销毁它），先问一句，开着就直接认
+      deskLrcOpen(app).then((st) => {
+        if (gone) return
+        if (st === true) { setDeskLrc(true); return }
+        if (st === null && localStorage.getItem('qqjt-desklrc') !== '1') return
         app.DeskLrc(true).then((r: any) => {
           if (gone) return
           const v = Array.isArray(r) ? r[0] : r
           setDeskLrc(!!v)
         }).catch(() => {})
-      }
+      }).catch(() => {})
+      window.addEventListener('focus', sync)
       if (app.SetAlwaysOnTop) setOntop(!!app.IsAlwaysOnTop?.())
     } catch { /* 忽略 */ }
-    return () => { gone = true }
+    return () => { gone = true; window.removeEventListener('focus', sync) }
   }, [])
 
   // 每换一句就推给桌面歌词窗口；窗口没开时 Go 侧是空操作
@@ -1661,6 +1703,14 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
   }
 
   // 录制当前电台：ADTS 帧直接 append 到 .aac，边录边播
+  // 打开「录音」目录：录完找不到文件的人多半是不知道放哪
+  async function openRecDir() {
+    try {
+      const r: any = await call<any>('OpenRecordingDir')
+      if (typeof r === 'string' && r.trim()) setErr(r)
+    } catch (e: any) { setErr(String(e?.message || e)) }
+  }
+
   async function toggleRec() {
     try {
       if (recInfo.recording) {
@@ -1980,6 +2030,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             </button>
             <button className="rd-refresh" onClick={refreshStations} disabled={stationBusy}>
               {stationBusy ? '刷新中…' : '刷新台表'}
+            </button>
+            <button className="rd-refresh" title="在资源管理器里打开录音目录" onClick={openRecDir}>
+              录音目录
             </button>
             <span className="rd-count">{radioList.length} / {stations.length} 台</span>
           </div>
