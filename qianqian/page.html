@@ -14902,7 +14902,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.0";
+const BUILD_TAG = "3.3.1";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -16558,6 +16558,26 @@ function App() {
     } catch {
     }
   }, [eqSurround]);
+  async function toggleDeskLrc() {
+    const app = G();
+    if (!(app == null ? void 0 : app.DeskLrc)) {
+      setErr("\u8FD9\u4E2A\u7248\u672C\u6CA1\u6709\u684C\u9762\u6B4C\u8BCD");
+      return;
+    }
+    try {
+      const truth = await deskLrcOpen(app);
+      const open = truth === null ? deskLrc : truth;
+      const r2 = await app.DeskLrc(!open);
+      const v2 = Array.isArray(r2) ? r2[0] : r2;
+      setDeskLrc(!!v2);
+      try {
+        localStorage.setItem("qqjt-desklrc", v2 ? "1" : "0");
+      } catch {
+      }
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    }
+  }
   react.exports.useEffect(() => {
     var _a2;
     let gone = false;
@@ -17262,6 +17282,11 @@ function App() {
         }), /* @__PURE__ */ jsxs("div", {
           className: "dlp-tools",
           children: [/* @__PURE__ */ jsx("button", {
+            className: "dlp-desk" + (deskLrc ? " on" : ""),
+            onClick: () => void toggleDeskLrc(),
+            title: deskLrc ? "\u5173\u6389\u684C\u9762\u6B4C\u8BCD" : "\u6253\u5F00\u684C\u9762\u6B4C\u8BCD\uFF08\u72EC\u7ACB\u5C0F\u7A97\uFF0C\u53EF\u62D6\u52A8/\u8C03\u5B57\u53F7\uFF09",
+            children: "\u266A \u684C\u9762\u6B4C\u8BCD"
+          }), /* @__PURE__ */ jsx("button", {
             className: lyricMode === "karaoke" ? "on" : "",
             onClick: () => {
               if (lyricMode !== "karaoke")
@@ -21945,6 +21970,9 @@ html[data-theme='dark'] .plug-kind {
   color:var(--txt);font:12px inherit;font-family:inherit;cursor:pointer}
 .dlp-tools button:hover{border-color:var(--acc)}
 .dlp-tools button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+/* 桌面歌词开关：开着的状态用实心，和卡拉OK/整段滚动区分开（它是开关不是模式） */
+.dlp-tools button.dlp-desk{margin-right:6px}
+.dlp-tools button.dlp-desk.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .dlp-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:8px;padding:24px 12px}
 .dlp-kara{display:flex;flex-direction:column;align-items:center;gap:26px;width:100%}

@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.0'
+const BUILD_TAG = '3.3.1'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2102,6 +2102,11 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               <em>{cur ? ([cur.artist, cur.album].filter(Boolean).join(' · ') || '') : '选一首歌开始'}</em>
             </div>
             <div className="dlp-tools">
+              {/* 桌面歌词开关：和顶部那个 T 按钮同一个开关，放在卡拉OK 左边好找 */}
+              <button className={'dlp-desk' + (deskLrc ? ' on' : '')} onClick={() => void toggleDeskLrc()}
+                      title={deskLrc ? '关掉桌面歌词' : '打开桌面歌词（独立小窗，可拖动/调字号）'}>
+                ♪ 桌面歌词
+              </button>
               <button className={lyricMode === 'karaoke' ? 'on' : ''} onClick={() => { if (lyricMode !== 'karaoke') switchLyricMode() }}>卡拉OK</button>
               <button className={lyricMode === 'scroll' ? 'on' : ''} onClick={() => { if (lyricMode !== 'scroll') switchLyricMode() }}>整段滚动</button>
               <button onClick={() => bumpLrcK(-0.1)} title="歌词字号缩小（也可 Ctrl+滚轮）">A−</button>

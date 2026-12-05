@@ -2012,6 +2012,9 @@ html[data-theme='dark'] .plug-kind {
   color:var(--txt);font:12px inherit;font-family:inherit;cursor:pointer}
 .dlp-tools button:hover{border-color:var(--acc)}
 .dlp-tools button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+/* 桌面歌词开关：开着的状态用实心，和卡拉OK/整段滚动区分开（它是开关不是模式） */
+.dlp-tools button.dlp-desk{margin-right:6px}
+.dlp-tools button.dlp-desk.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .dlp-body{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:8px;padding:24px 12px}
 .dlp-kara{display:flex;flex-direction:column;align-items:center;gap:26px;width:100%}
