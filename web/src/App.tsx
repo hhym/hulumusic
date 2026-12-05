@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.1'
+const BUILD_TAG = '3.2.2'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2409,6 +2409,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       }}>
                 <span className="dn-ico"><Fi n="radio" size={14} /></span><span className="dn-lab">电台</span><em>{stations.length}</em>
               </button>
+              {srcLocal && (
+                <>
               <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}>
                 <span className="dn-ico"><Fi n="list" size={14} /></span><span className="dn-lab">播单</span><em>{queue.list.length}</em>
               </button>
@@ -2431,8 +2433,11 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       onClick={() => { if (srcLocal) { setLocalFilter(null); setLocalSub('liked'); setTab('local') } else openLib('') }}>
                 <span className="dn-ico"><Fi n="heart" size={14} /></span><span className="dn-lab">喜欢</span><em>{srcLocal ? localFav.length : lib.length}</em>
               </button>
+                </>
+              )}
             </nav>
 
+            {srcLocal && (
             <div className="dn-scroll">
               <div className="dn-grp">
                 <span>我的歌单</span>
@@ -2507,6 +2512,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               </div>
             </div>
 
+            )}
             <div className="dn-foot">
               <button title="电台" onClick={() => setTab('radio')}><Fi n="radio" size={14} /></button>
               <button title="听书" onClick={() => setTab('podcast')}><Fi n="book-open" size={14} /></button>
