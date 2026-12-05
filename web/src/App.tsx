@@ -16,7 +16,7 @@ import {
   pluginPlayed,
   pluginSearch,
 } from './pluginRuntime'
-import {mygoAccount, mygoSignIn, mygoSignOut, mygoStations, mygoStationTracks, type MyGoItem} from './mygoRuntime'
+import {mygoAccount, mygoSignIn, mygoSignOut, mygoStations, mygoStationTracks, mygoPlaylistTracks, mygoBrowseView, type MyGoItem} from './mygoRuntime'
 import PluginHome from './PluginHome'
 import {Equalizer, EQ_FREQS, EQ_PRESETS} from './eq'
 // ── 播放层（3.1.3 自 beta152 合并）：音量渐变 / 系统媒体键 / 会话恢复 / 并发限流 / 封面池
@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.7'
+const BUILD_TAG = '3.2.8'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -247,7 +247,7 @@ function navIcon(page: string, raw: string): string {
   return 'search'
 }
 
-type Tab = 'home' | 'search' | 'library' | 'radio' | 'podcast' | 'local' | 'queue' | 'lyric' | 'plugins' | 'settings'
+type Tab = 'home' | 'search' | 'library' | 'radio' | 'podcast' | 'local' | 'queue' | 'lyric' | 'plugins' | 'settings' | 'recent'
 
 export default function App() {
   // 主题：记住用户选择；没存过就用浅色（默认），循环是 浅 → 护眼绿 → 橘黄 → 深青 → 深色 → 霓虹紫。
@@ -375,6 +375,18 @@ export default function App() {
 
   // 电台
   const [stations, setStations] = useState<Station[]>([])
+  // 最近播放：本机记一份（QQ 音乐那种「最近播放」），上限 500 首，存 localStorage
+  const [hist, setHist] = useState<Track[]>(() => {
+    try { const a = JSON.parse(localStorage.getItem('qqjt-history') || '[]'); return Array.isArray(a) ? a : [] } catch { return [] }
+  })
+  function pushHistory(t: Track) {
+    if (!t || t.source === 'radio') return
+    setHist((prev) => {
+      const next = [t, ...prev.filter((x) => x.id !== t.id)].slice(0, 500)
+      try { localStorage.setItem('qqjt-history', JSON.stringify(next)) } catch { /* 忽略 */ }
+      return next
+    })
+  }
   // 插件自报的侧栏页（plugin.json 的 navigation）：点哪项，首页就交给插件 browse(page)
   const [plPage, setPlPage] = useState('')
   // 插件自带的电台（stations()）：插件源侧栏的「电台」走这里，不再跟云端台表混用
@@ -1019,6 +1031,7 @@ export default function App() {
       return
     }
     setBusy(true); setErr('')
+    pushHistory(t)
     // 看门狗：取流卡住时把 busy 放掉，否则后面点什么都像死了一样
     const watchdog = window.setTimeout(() => {
       setBusy(false)
@@ -1898,6 +1911,52 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return out
   }, [curPlugin, srcLocal])
 
+  // 收藏歌单：从插件的歌单类页面（page 名里带 playlist）读 cards，列到侧栏
+  const [plgPls, setPlgPls] = useState<{id: string; name: string; sub: string}[]>([])
+  useEffect(() => {
+    let alive = true
+    if (srcLocal || !homePluginId) { setPlgPls([]); return }
+    const navPage = plNav.find((n) => /playlist/i.test(n.page))?.page || ''
+    if (!navPage) { setPlgPls([]); return }
+    ;(async () => {
+      try {
+        const v = await mygoBrowseView(homePluginId, navPage)
+        const out: {id: string; name: string; sub: string}[] = []
+        const seen = new Set<string>()
+        for (const sec of v.sections) for (const c of sec.cards) {
+          if (c.kind !== 'playlist' || !c.id || seen.has(c.id)) continue
+          seen.add(c.id)
+          out.push({id: c.id, name: c.name || '歌单', sub: c.sub || ''})
+        }
+        if (alive) setPlgPls(out.slice(0, 60))
+      } catch { if (alive) setPlgPls([]) }
+    })()
+    return () => { alive = false }
+  }, [homePluginId, srcLocal, plNav])
+
+  // 打开插件里的一张歌单：拉曲目直接起播并排进试听列表
+  async function openPlgPlaylist(id: string, name: string) {
+    if (!homePluginId) { setErr('还没装音源插件'); return }
+    setErr(''); setLoading(true)
+    try {
+      const r = await mygoPlaylistTracks(homePluginId, id)
+      const lt: Track[] = r.tracks.map((it) => ({
+        id: encodePluginTrack(homePluginId, it as any),
+        name: it.title || '未命名',
+        artist: it.artist || '',
+        album: it.album || '',
+        cover: it.artwork || '',
+        duration: Number(it.duration) || 0,
+        source: 'plugin',
+        plug: name,
+      }))
+      if (!lt.length) throw new Error('这张歌单是空的')
+      setQueue({list: lt, idx: 0})
+      await play(lt[0], true)
+      setTab('queue')
+    } catch (e: any) { setErr(String(e?.message || e)) } finally { setLoading(false) }
+  }
+
   // 插件页切源就回到首页，别把上一家的 page 带过去
   useEffect(() => { setPlPage('') }, [homePid])
 
@@ -2017,8 +2076,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     <main className="main">
       <header className={"head hd-" + tab}>
         <div>
-          <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? (localSub === 'radio' ? '本地音乐 · 电台' : '本地音乐') : '乐库') : tab === 'queue' ? '播单' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
-          <p>{meta || (tab === 'home' ? '当前插件的首页，点卡片直接播' : tab === 'radio' ? (srcLocal ? '云端台表，点台即听' : '当前插件的电台，点台即听') : tab === 'podcast' ? '搜有声书、播客节目' : tab === 'local' ? (localInfo || '选一个音乐文件夹，扫出来的歌直接播（同名 .lrc 会当歌词）') : tab === 'queue' ? '正在放的 + 接下来要放的，点一下就能跳过去' : tab === 'plugins' ? '导入 MyGo / MusicFree 插件，扩展音源' : tab === 'settings' ? '偏好设置，改完记得点保存' : tab === 'lyric' ? '跟着唱，可切卡拉OK 大行 / 整段滚动' : '输入关键词开始搜索')}</p>
+          <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? (localSub === 'radio' ? '本地音乐 · 电台' : '本地音乐') : '乐库') : tab === 'queue' ? '试听列表' : tab === 'recent' ? '最近播放' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
+          <p>{meta || (tab === 'home' ? '当前插件的首页，点卡片直接播' : tab === 'radio' ? (srcLocal ? '云端台表，点台即听' : '当前插件的电台，点台即听') : tab === 'podcast' ? '搜有声书、播客节目' : tab === 'local' ? (localInfo || '选一个音乐文件夹，扫出来的歌直接播（同名 .lrc 会当歌词）') : tab === 'queue' ? '正在放的 + 接下来要放的，点一下就能跳过去' : tab === 'recent' ? '这台机器上放过的歌，最新的排最前' : tab === 'plugins' ? '导入 MyGo / MusicFree 插件，扩展音源' : tab === 'settings' ? '偏好设置，改完记得点保存' : tab === 'lyric' ? '跟着唱，可切卡拉OK 大行 / 整段滚动' : '输入关键词开始搜索')}</p>
         </div>
         {err && <div className="err">{err}</div>}
         {needLogin.length > 0 && (
@@ -2096,6 +2155,39 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               <div className="dlp-none">{busy ? '取流中…' : (isLive ? '电台没有歌词' : cur ? '这首歌还没有歌词（同名 .lrc 会自动读取）' : '选一首歌开始')}</div>
             )}
           </div>
+        </div>
+      ) : tab === 'recent' ? (
+        <div className="local-page">
+          {hist.length ? (
+            <div className="list">
+              <div className="thead">
+                <span /><span />
+                <div className="tinfo"><span>标题</span><span>艺人</span><span>专辑</span></div>
+                <span>来源</span><span>时长</span><span /><span />
+              </div>
+              {hist.map((t, i) => (
+                <div key={t.id + i} className={'row' + (cur?.id === t.id ? ' on' : '')}>
+                  <button className="idx" onClick={() => play(t)}>
+                    {playing && cur?.id === t.id
+                      ? <Fi n="pause-solid" size={13} fill sw={0} />
+                      : <Fi n="play-solid" size={13} fill sw={0} />}
+                  </button>
+                  <div className="cover" style={t.cover ? {backgroundImage: `url("${t.cover}")`} : undefined} />
+                  <div className="info">
+                    <div className="name">{t.name}</div>
+                    <div className="ca">{t.artist || '未知艺人'}</div>
+                    <div className="cb">{t.album || ''}</div>
+                  </div>
+                  <span className="tag">{t.source === 'local' ? '本地' : t.plug || '插件'}</span>
+                  <span className="dur">{fmt(t.duration)}</span>
+                  <button className="add" onClick={() => enqueue(t)} title="加入试听列表"><Fi n="plus" size={13} /></button>
+                  <button className={'heart' + (lib.some((x) => x.id === t.id) ? ' on' : '')} onClick={() => fav(t)}>♥</button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="empty">还没放过歌。随便点一首，这里就会记下来（不联网，只存在本机）。</div>
+          )}
         </div>
       ) : tab === 'local' ? (
         <div className="local-page">
@@ -2554,13 +2646,23 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   <span className="dn-lab">{plugTr(n.title)}</span>
                 </button>
               ))}
-              {srcLocal && (
-                <>
-              <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}>
-                <span className="dn-ico"><Fi n="list" size={14} /></span><span className="dn-lab">播单</span><em>{queue.list.length}</em>
+              {/* 我的音乐：照 QQ 音乐左侧那套来 —— 喜欢 / 最近播放 / 本地和下载 / 试听列表 */}
+              <button className={(tab === 'library' && !plSel && !libAlbum) || (srcLocal && tab === 'local' && localSub === 'liked') ? 'on' : ''}
+                      onClick={() => { if (srcLocal) { setLocalFilter(null); setLocalSub('liked'); setTab('local') } else openLib('') }}>
+                <span className="dn-ico"><Fi n="heart" size={14} /></span>
+                <span className="dn-lab">喜欢</span><em>{srcLocal ? localFav.length : lib.length}</em>
+              </button>
+              <button className={tab === 'recent' ? 'on' : ''} onClick={() => setTab('recent')}>
+                <span className="dn-ico"><Fi n="rotate-ccw" size={14} /></span>
+                <span className="dn-lab">最近播放</span><em>{hist.length}</em>
               </button>
               <button className={tab === 'local' ? 'on' : ''} onClick={openLocal}>
-                <span className="dn-ico"><Fi n="folder" size={14} /></span><span className="dn-lab">乐库</span><em>{localTracks.length}</em>
+                <span className="dn-ico"><Fi n="folder" size={14} /></span>
+                <span className="dn-lab">{srcLocal ? '乐库' : '本地和下载'}</span><em>{localTracks.length}</em>
+              </button>
+              <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}>
+                <span className="dn-ico"><Fi n="list" size={14} /></span>
+                <span className="dn-lab">{srcLocal ? '播单' : '试听列表'}</span><em>{queue.list.length}</em>
               </button>
               {srcLocal && (
                 <>
@@ -2574,15 +2676,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   </button>
                 </>
               )}
-              <button className={(tab === 'library' && !plSel && !libAlbum) || (tab === 'local' && localSub === 'liked') ? 'on' : ''}
-                      onClick={() => { if (srcLocal) { setLocalFilter(null); setLocalSub('liked'); setTab('local') } else openLib('') }}>
-                <span className="dn-ico"><Fi n="heart" size={14} /></span><span className="dn-lab">喜欢</span><em>{srcLocal ? localFav.length : lib.length}</em>
-              </button>
-                </>
-              )}
             </nav>
 
-            {srcLocal && (
             <div className="dn-scroll">
               <div className="dn-grp">
                 <span>我的歌单</span>
@@ -2626,6 +2721,21 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               ))}
               {!pls.length && <p className="dn-empty">点上面的 ＋ 建一个歌单，右侧「＋」把歌放进去</p>}
 
+              {!srcLocal && (
+                <>
+                  <div className="dn-grp"><span>收藏歌单</span><em className="dn-grp-n">{plgPls.length || ''}</em></div>
+                  {plgPls.map((p) => (
+                    <button key={'pg-' + p.id} className="dn-pl" title={p.name}
+                            onClick={() => void openPlgPlaylist(p.id, p.name)}>
+                      <span className="dn-pl-cover">♪</span>
+                      <span className="dn-pl-name">{p.name}</span>
+                      {!!p.sub && <em>{p.sub}</em>}
+                    </button>
+                  ))}
+                  {!plgPls.length && <p className="dn-empty">这个插件没交出歌单列表</p>}
+                </>
+              )}
+
               <div className="dn-grp"><span>{srcLocal ? '本地专辑' : '按专辑'}</span></div>
               <div className="dn-plist">
                 {(srcLocal ? localGroups.albums : (albums as any[])).map((a: any) => (
@@ -2657,7 +2767,6 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               </div>
             </div>
 
-            )}
             <div className="dn-foot">
               <button title="电台" onClick={() => setTab('radio')}><Fi n="radio" size={14} /></button>
               <button title="听书" onClick={() => setTab('podcast')}><Fi n="book-open" size={14} /></button>
