@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.0'
+const BUILD_TAG = '3.2.1'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -641,7 +641,7 @@ export default function App() {
   const [staleTrack, setStaleTrack] = useState<Track | null>(null)
   const [localTracks, setLocalTracks] = useState<Track[]>([])
   // 本地伪源的子视图：歌曲 / 专辑 / 艺人 / 我喜欢的音乐；localFilter 是专辑或艺人下钻
-  const [localSub, setLocalSub] = useState<'songs' | 'albums' | 'artists' | 'liked'>('songs')
+  const [localSub, setLocalSub] = useState<'songs' | 'albums' | 'artists' | 'liked' | 'radio'>('songs')
   const [localFilter, setLocalFilter] = useState<{k: 'album' | 'artist'; v: string} | null>(null)
   const [localDirs, setLocalDirs] = useState<string[]>([])
   const [localBusy, setLocalBusy] = useState(false)
@@ -1838,11 +1838,53 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   }
 
+  // 电台页主体：插件源是独立 tab，本地伪源里作为本地音乐的一个子视图
+  const radioBody = (
+        <div className="radio-wrap">
+          <div className="rd-bar">
+            <input className="rd-q" value={radioQ} placeholder="搜台名 / 节目"
+                   onChange={(e) => setRadioQ(e.target.value)} />
+            <select className="rd-region" value={radioRegion} onChange={(e) => setRadioRegion(e.target.value)}>
+              <option value="">全部地区</option>
+              {radioRegions.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+            <button className={'rd-rec' + (recInfo.recording ? ' on' : '')} onClick={toggleRec}
+                    title={recInfo.recording ? '停止录制，文件在数据目录/录音' : '把当前电台录成 .aac'}>
+              <span className="rd-dot" />{recInfo.recording ? '录制中 ' + recDur(recInfo.seconds) : '录制'}
+            </button>
+            <button className="rd-refresh" onClick={refreshStations} disabled={stationBusy}>
+              {stationBusy ? '刷新中…' : '刷新台表'}
+            </button>
+            <button className="rd-refresh" title="在资源管理器里打开录音目录" onClick={openRecDir}>
+              录音目录
+            </button>
+            <span className="rd-count">{radioList.length} / {stations.length} 台</span>
+          </div>
+          {recInfo.file && !recInfo.recording && (
+            <div className="rd-tip">已存：{String(recInfo.file)}</div>
+          )}
+          <div className="grid">
+          {radioList.map((s) => (
+            <button key={s.id} className="station"
+                    onClick={() => play({id: s.id, name: s.name, artist: s.desc, album: s.region, cover: s.logo, duration: 0, source: 'radio'})}>
+              <div className="st-logo" style={s.logo ? {backgroundImage: `url(${s.logo})`} : undefined} />
+              <div className="st-info">
+                <div className="st-name">{s.name}</div>
+                <div className="st-desc">{s.desc}</div>
+              </div>
+              <span className="st-region">{s.region}</span>
+            </button>
+          ))}
+          {radioList.length === 0 && <div className="empty">{stations.length === 0 ? '电台列表还没加载出来' : '这个条件下没有台'}</div>}
+          </div>
+        </div>
+  )
+
   const contentArea = (
     <main className="main">
       <header className={"head hd-" + tab}>
         <div>
-          <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? '本地音乐' : '乐库') : tab === 'queue' ? '播单' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
+          <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? (localSub === 'radio' ? '本地音乐 · 电台' : '本地音乐') : '乐库') : tab === 'queue' ? '播单' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
           <p>{meta || (tab === 'home' ? '当前插件的首页，点卡片直接播' : tab === 'radio' ? '网络直播，点台即听' : tab === 'podcast' ? '搜有声书、播客节目' : tab === 'local' ? (localInfo || '选一个音乐文件夹，扫出来的歌直接播（同名 .lrc 会当歌词）') : tab === 'queue' ? '正在放的 + 接下来要放的，点一下就能跳过去' : tab === 'plugins' ? '导入 MyGo / MusicFree 插件，扩展音源' : tab === 'settings' ? '偏好设置，改完记得点保存' : tab === 'lyric' ? '跟着唱，可切卡拉OK 大行 / 整段滚动' : '输入关键词开始搜索')}</p>
         </div>
         {err && <div className="err">{err}</div>}
@@ -1926,9 +1968,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               {localBusy ? '扫描中…' : '选音乐文件夹'}
             </button>
             <div className="loc-tabs">
-              {([['songs', '歌曲', localTracks.length], ['albums', '专辑', localGroups.albums.length], ['artists', '艺人', localGroups.artists.length], ['liked', '我喜欢的音乐', localFav.length]] as [any, string, number][]).map(([k, lab, n]) => (
+              {([['songs', '歌曲', localTracks.length], ['albums', '专辑', localGroups.albums.length], ['artists', '艺人', localGroups.artists.length], ['liked', '我喜欢的音乐', localFav.length], ['radio', '电台', stations.length]] as [any, string, number][]).map(([k, lab, n]) => (
                 <button key={k} className={(localSub === k && !localFilter) ? 'on' : ''}
-                        onClick={() => { setLocalFilter(null); setLocalSub(k) }}>
+                        onClick={() => { setLocalFilter(null); setLocalSub(k); if (k === 'radio' && !stations.length) refreshStations() }}>
                   {lab}<em>{n}</em>
                 </button>
               ))}
@@ -1946,7 +1988,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               </span>
             ))}
           </div>
-          {localTracks.length > 0 && localSub === 'albums' && !localFilter ? (
+          {localSub === 'radio' ? (
+            radioBody
+          ) : localTracks.length > 0 && localSub === 'albums' && !localFilter ? (
             <div className="loc-grid">
               {localGroups.albums.map((a) => (
                 <button key={a.key} className="loc-card"
@@ -2130,44 +2174,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
       ) : tab === 'plugins' ? (
         <PluginsPage onPlay={play} onChanged={refreshPlugins} />
       ) : tab === 'radio' ? (
-        <div className="radio-wrap">
-          <div className="rd-bar">
-            <input className="rd-q" value={radioQ} placeholder="搜台名 / 节目"
-                   onChange={(e) => setRadioQ(e.target.value)} />
-            <select className="rd-region" value={radioRegion} onChange={(e) => setRadioRegion(e.target.value)}>
-              <option value="">全部地区</option>
-              {radioRegions.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-            <button className={'rd-rec' + (recInfo.recording ? ' on' : '')} onClick={toggleRec}
-                    title={recInfo.recording ? '停止录制，文件在数据目录/录音' : '把当前电台录成 .aac'}>
-              <span className="rd-dot" />{recInfo.recording ? '录制中 ' + recDur(recInfo.seconds) : '录制'}
-            </button>
-            <button className="rd-refresh" onClick={refreshStations} disabled={stationBusy}>
-              {stationBusy ? '刷新中…' : '刷新台表'}
-            </button>
-            <button className="rd-refresh" title="在资源管理器里打开录音目录" onClick={openRecDir}>
-              录音目录
-            </button>
-            <span className="rd-count">{radioList.length} / {stations.length} 台</span>
-          </div>
-          {recInfo.file && !recInfo.recording && (
-            <div className="rd-tip">已存：{String(recInfo.file)}</div>
-          )}
-          <div className="grid">
-          {radioList.map((s) => (
-            <button key={s.id} className="station"
-                    onClick={() => play({id: s.id, name: s.name, artist: s.desc, album: s.region, cover: s.logo, duration: 0, source: 'radio'})}>
-              <div className="st-logo" style={s.logo ? {backgroundImage: `url(${s.logo})`} : undefined} />
-              <div className="st-info">
-                <div className="st-name">{s.name}</div>
-                <div className="st-desc">{s.desc}</div>
-              </div>
-              <span className="st-region">{s.region}</span>
-            </button>
-          ))}
-          {radioList.length === 0 && <div className="empty">{stations.length === 0 ? '电台列表还没加载出来' : '这个条件下没有台'}</div>}
-          </div>
-        </div>
+        radioBody
       ) : tab === 'podcast' ? (
         <div className="pod-wrap">
           <div className="pod-bar">
@@ -2395,7 +2402,11 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       onClick={() => { if (srcLocal) openLocal(); else setTab('home') }}>
                 <span className="dn-ico"><Fi n="home" size={14} /></span><span className="dn-lab">首页</span>
               </button>
-              <button className={tab === 'radio' ? 'on' : ''} onClick={() => setTab('radio')}>
+              <button className={tab === 'radio' || (srcLocal && tab === 'local' && localSub === 'radio') ? 'on' : ''}
+                      onClick={() => {
+                        if (srcLocal) { setLocalFilter(null); setLocalSub('radio'); setTab('local'); if (!stations.length) refreshStations() }
+                        else setTab('radio')
+                      }}>
                 <span className="dn-ico"><Fi n="radio" size={14} /></span><span className="dn-lab">电台</span><em>{stations.length}</em>
               </button>
               <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}>
