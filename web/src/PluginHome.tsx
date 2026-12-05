@@ -49,14 +49,25 @@ export default function PluginHome({
   pluginId,
   onPlayItem,
   onPlayAll,
+  page: pageProp,
+  onPage,
 }: {
   plugins: Plugin[]
   pluginId: string
   onPlayItem: (pluginId: string, pluginName: string, items: MyGoItem[], index: number) => void
   onPlayAll: (pluginId: string, pluginName: string, items: MyGoItem[]) => void
+  /** 受控页：左侧侧栏读插件的 navigation，点哪一项就把 page 传进来 */
+  page?: string
+  onPage?: (page: string) => void
 }) {
   const [view, setView] = useState<HomeView | null>(null)
-  const [page, setPage] = useState<string>(() => localStorage.getItem(PAGE_KEY) || '')
+  const [pageInner, setPageInner] = useState<string>(() => localStorage.getItem(PAGE_KEY) || '')
+  const controlled = pageProp !== undefined
+  const page = controlled ? pageProp! : pageInner
+  const setPage = (p: string) => {
+    if (controlled) { onPage?.(p); return }
+    setPageInner(p)
+  }
   const [detail, setDetail] = useState<{name: string; tracks: MyGoItem[]; kind: CardKind; id: string; more: boolean} | null>(null)
   const [loading, setLoading] = useState(false)
   const [err, setErr] = useState('')

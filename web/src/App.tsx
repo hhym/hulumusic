@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.5'
+const BUILD_TAG = '3.2.6'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -210,6 +210,24 @@ async function openExternal(url: string) {
   } catch {
     window.open(url, '_blank', 'noopener')
   }
+}
+
+// 插件 navigation 里的 icon 名五花八门（feather / ionicons），映射到本仓的简集；
+// 认不出来就统一给个罗盘位（用 search 图标）而不是空白按钮
+const NAV_ICON: Record<string, string> = {
+  home: 'home', stations: 'radio', radio: 'radio', library: 'folder', folder: 'folder',
+  folderopen: 'folder', playlists: 'list', playlist: 'list', liked: 'heart', heart: 'heart',
+  search: 'search', music: 'music', album: 'disc', albums: 'disc', disc: 'disc',
+  artist: 'mic', artists: 'mic', user: 'mic', bookmark: 'clipboard', recent: 'list',
+  history: 'list', settings: 'settings', document: 'clipboard',
+}
+function navIcon(page: string, raw: string): string {
+  const norm = (x: string) => x.toLowerCase().replace(/^(feather|ionicons?|mdi|fas?)[-:]/, '').replace(/[^a-z]/g, '')
+  const k = norm(raw || '') || norm(page)
+  const hit = NAV_ICON[k] || NAV_ICON[norm(page)]
+  if (hit) return hit
+  // 实在不认识：给个能看的通用图标，别让按钮空着
+  return 'search'
 }
 
 type Tab = 'home' | 'search' | 'library' | 'radio' | 'podcast' | 'local' | 'queue' | 'lyric' | 'plugins' | 'settings'
@@ -340,6 +358,8 @@ export default function App() {
 
   // 电台
   const [stations, setStations] = useState<Station[]>([])
+  // 插件自报的侧栏页（plugin.json 的 navigation）：点哪项，首页就交给插件 browse(page)
+  const [plPage, setPlPage] = useState('')
   // 插件自带的电台（stations()）：插件源侧栏的「电台」走这里，不再跟云端台表混用
   const [plStations, setPlStations] = useState<{id: string; name: string; desc: string}[]>([])
   const [plStationBusy, setPlStationBusy] = useState(false)
@@ -1829,6 +1849,30 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return () => clearInterval(t)
   }, [recInfo.recording])
 
+  // 插件的 navigation（MyGo 约定：[{page,title,icon}]）：已经是首页/电台的那两项跳过，
+  // 剩下的按插件给的顺序排在侧栏「电台」下面，点一下就让首页去 browse(page)
+  const plNav = useMemo(() => {
+    if (srcLocal) return [] as {page: string; title: string; icon: string}[]
+    const raw = (curPlugin as any)?.navigation
+    if (!raw) return [] as {page: string; title: string; icon: string}[]
+    let arr: any[] = []
+    try { arr = typeof raw === 'string' ? JSON.parse(raw) : raw } catch { arr = [] }
+    if (!Array.isArray(arr)) return []
+    const skip = new Set(['home', 'stations', 'radio'])
+    const seen = new Set<string>()
+    const out: {page: string; title: string; icon: string}[] = []
+    for (const n of arr) {
+      const page = String(n?.page ?? '')
+      if (!page || skip.has(page) || seen.has(page)) continue
+      seen.add(page)
+      out.push({page, title: String(n?.title ?? page), icon: String(n?.icon ?? '')})
+    }
+    return out
+  }, [curPlugin, srcLocal])
+
+  // 插件页切源就回到首页，别把上一家的 page 带过去
+  useEffect(() => { setPlPage('') }, [homePid])
+
   // 插件电台：跟着当前插件走，切插件就重取；本地源不用它
   async function loadPlStations() {
     if (srcLocal) return
@@ -1964,6 +2008,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         <PluginHome
           plugins={plugins}
           pluginId={homePid}
+          page={plPage}
+          onPage={(p) => setPlPage(p)}
           onPlayItem={(pid, pname, items, i) => playPluginList(pid, pname, items, i)}
           onPlayAll={(pid, pname, items) => playPluginList(pid, pname, items, 0)}
         />
@@ -2459,8 +2505,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
 
             <nav className="dn-quick">
               {/* 导航按电台形态收敛：首页/搜索/喜欢的入口收进电台页（插件首页仍走左上角音源下拉） */}
-              <button className={tab === 'home' || (srcLocal && tab === 'local' && localSub === 'songs' && !localFilter) ? 'on' : ''}
-                      onClick={() => { if (srcLocal) openLocal(); else setTab('home') }}>
+              <button className={(tab === 'home' && (!plPage || srcLocal)) || (srcLocal && tab === 'local' && localSub === 'songs' && !localFilter) ? 'on' : ''}
+                      onClick={() => { if (srcLocal) openLocal(); else { setPlPage(''); setTab('home') } }}>
                 <span className="dn-ico"><Fi n="home" size={14} /></span><span className="dn-lab">首页</span>
               </button>
               <button className={tab === 'radio' || (srcLocal && tab === 'local' && localSub === 'radio') ? 'on' : ''}
@@ -2470,6 +2516,15 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       }}>
                 <span className="dn-ico"><Fi n="radio" size={14} /></span><span className="dn-lab">电台</span><em>{srcLocal ? stations.length : plStations.length}</em>
               </button>
+              {plNav.map((n) => (
+                <button key={'pv-' + n.page}
+                        className={tab === 'home' && plPage === n.page ? 'on' : ''}
+                        onClick={() => { setPlPage(n.page); setTab('home') }}
+                        title={'插件页：' + n.title}>
+                  <span className="dn-ico"><Fi n={navIcon(n.page, n.icon)} size={14} /></span>
+                  <span className="dn-lab">{n.title}</span>
+                </button>
+              ))}
               {srcLocal && (
                 <>
               <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}>

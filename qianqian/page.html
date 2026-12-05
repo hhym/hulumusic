@@ -13551,10 +13551,21 @@ function PluginHome({
   plugins,
   pluginId,
   onPlayItem,
-  onPlayAll
+  onPlayAll,
+  page: pageProp,
+  onPage
 }) {
   const [view, setView] = react.exports.useState(null);
-  const [page, setPage] = react.exports.useState(() => localStorage.getItem(PAGE_KEY) || "");
+  const [pageInner, setPageInner] = react.exports.useState(() => localStorage.getItem(PAGE_KEY) || "");
+  const controlled = pageProp !== void 0;
+  const page = controlled ? pageProp : pageInner;
+  const setPage = (p2) => {
+    if (controlled) {
+      onPage == null ? void 0 : onPage(p2);
+      return;
+    }
+    setPageInner(p2);
+  };
   const [detail, setDetail] = react.exports.useState(null);
   const [loading, setLoading] = react.exports.useState(false);
   const [err, setErr] = react.exports.useState("");
@@ -14862,7 +14873,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.2.5";
+const BUILD_TAG = "3.2.6";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -14881,6 +14892,39 @@ async function openExternal(url) {
   } catch {
     window.open(url, "_blank", "noopener");
   }
+}
+const NAV_ICON = {
+  home: "home",
+  stations: "radio",
+  radio: "radio",
+  library: "folder",
+  folder: "folder",
+  folderopen: "folder",
+  playlists: "list",
+  playlist: "list",
+  liked: "heart",
+  heart: "heart",
+  search: "search",
+  music: "music",
+  album: "disc",
+  albums: "disc",
+  disc: "disc",
+  artist: "mic",
+  artists: "mic",
+  user: "mic",
+  bookmark: "clipboard",
+  recent: "list",
+  history: "list",
+  settings: "settings",
+  document: "clipboard"
+};
+function navIcon(page, raw) {
+  const norm = (x2) => x2.toLowerCase().replace(/^(feather|ionicons?|mdi|fas?)[-:]/, "").replace(/[^a-z]/g, "");
+  const k2 = norm(raw || "") || norm(page);
+  const hit = NAV_ICON[k2] || NAV_ICON[norm(page)];
+  if (hit)
+    return hit;
+  return "search";
 }
 function App() {
   var _a, _b;
@@ -15003,6 +15047,7 @@ function App() {
   }
   const [lib, setLib] = react.exports.useState([]);
   const [stations, setStations] = react.exports.useState([]);
+  const [plPage, setPlPage] = react.exports.useState("");
   const [plStations, setPlStations] = react.exports.useState([]);
   const [plStationBusy, setPlStationBusy] = react.exports.useState(false);
   const [radioQ, setRadioQ] = react.exports.useState("");
@@ -16805,6 +16850,39 @@ function App() {
     }, 1e3);
     return () => clearInterval(t2);
   }, [recInfo.recording]);
+  const plNav = react.exports.useMemo(() => {
+    if (srcLocal)
+      return [];
+    const raw = curPlugin == null ? void 0 : curPlugin.navigation;
+    if (!raw)
+      return [];
+    let arr = [];
+    try {
+      arr = typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch {
+      arr = [];
+    }
+    if (!Array.isArray(arr))
+      return [];
+    const skip = /* @__PURE__ */ new Set(["home", "stations", "radio"]);
+    const seen2 = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const n2 of arr) {
+      const page = String((n2 == null ? void 0 : n2.page) ?? "");
+      if (!page || skip.has(page) || seen2.has(page))
+        continue;
+      seen2.add(page);
+      out.push({
+        page,
+        title: String((n2 == null ? void 0 : n2.title) ?? page),
+        icon: String((n2 == null ? void 0 : n2.icon) ?? "")
+      });
+    }
+    return out;
+  }, [curPlugin, srcLocal]);
+  react.exports.useEffect(() => {
+    setPlPage("");
+  }, [homePid]);
   async function loadPlStations() {
     if (srcLocal)
       return;
@@ -16998,6 +17076,8 @@ function App() {
     }), tab === "home" ? /* @__PURE__ */ jsx(PluginHome, {
       plugins,
       pluginId: homePid,
+      page: plPage,
+      onPage: (p2) => setPlPage(p2),
       onPlayItem: (pid, pname, items, i) => playPluginList(pid, pname, items, i),
       onPlayAll: (pid, pname, items) => playPluginList(pid, pname, items, 0)
     }) : tab === "lyric" ? /* @__PURE__ */ jsxs("div", {
@@ -17857,12 +17937,14 @@ function App() {
         }), /* @__PURE__ */ jsxs("nav", {
           className: "dn-quick",
           children: [/* @__PURE__ */ jsxs("button", {
-            className: tab === "home" || srcLocal && tab === "local" && localSub === "songs" && !localFilter ? "on" : "",
+            className: tab === "home" && (!plPage || srcLocal) || srcLocal && tab === "local" && localSub === "songs" && !localFilter ? "on" : "",
             onClick: () => {
               if (srcLocal)
                 openLocal();
-              else
+              else {
+                setPlPage("");
                 setTab("home");
+              }
             },
             children: [/* @__PURE__ */ jsx("span", {
               className: "dn-ico",
@@ -17898,7 +17980,24 @@ function App() {
             }), /* @__PURE__ */ jsx("em", {
               children: srcLocal ? stations.length : plStations.length
             })]
-          }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+          }), plNav.map((n2) => /* @__PURE__ */ jsxs("button", {
+            className: tab === "home" && plPage === n2.page ? "on" : "",
+            onClick: () => {
+              setPlPage(n2.page);
+              setTab("home");
+            },
+            title: "\u63D2\u4EF6\u9875\uFF1A" + n2.title,
+            children: [/* @__PURE__ */ jsx("span", {
+              className: "dn-ico",
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: navIcon(n2.page, n2.icon),
+                size: 14
+              })
+            }), /* @__PURE__ */ jsx("span", {
+              className: "dn-lab",
+              children: n2.title
+            })]
+          }, "pv-" + n2.page)), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
             children: [/* @__PURE__ */ jsxs("button", {
               className: tab === "queue" ? "on" : "",
               onClick: () => setTab("queue"),
