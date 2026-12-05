@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.9'
+const BUILD_TAG = '3.3.0'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -1886,18 +1886,29 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     let arr: any[] = []
     try { arr = typeof raw === 'string' ? JSON.parse(raw) : raw } catch { arr = [] }
     if (!Array.isArray(arr)) return []
+    // 歌单类页面（playlists / featured playlists）由侧栏「精选歌单」组承担，避免重复出现两处
     const skip = new Set(['home', 'stations', 'radio'])
+    const isPlaylistPage = (x: string) => /playlist/i.test(x)
     const seen = new Set<string>()
     const out: {page: string; title: string; icon: string}[] = []
     for (const n of arr) {
       const page = String(n?.page ?? '')
-      if (!page || skip.has(page) || seen.has(page)) continue
+      if (!page || skip.has(page) || seen.has(page) || isPlaylistPage(page)) continue
       seen.add(page)
       out.push({page, title: String(n?.title ?? page), icon: String(n?.icon ?? '')})
     }
     return out
   }, [curPlugin, srcLocal])
 
+  // 精选歌单折叠：默认展开，状态记在本机
+  const [plgOpen, setPlgOpen] = useState<boolean>(() => localStorage.getItem('qqjt-plg-open') !== '0')
+  function togglePlgOpen() {
+    setPlgOpen((v) => {
+      const n = !v
+      try { localStorage.setItem('qqjt-plg-open', n ? '1' : '0') } catch { /* 忽略 */ }
+      return n
+    })
+  }
   // 精选歌单：插件会员自己的歌单 / 收藏歌单（插件导出 playlists() 才有）
   const [plgPls, setPlgPls] = useState<{id: string; name: string; cover: string; count: number}[]>([])
   const [plgPlsBusy, setPlgPlsBusy] = useState(false)
@@ -2627,11 +2638,12 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               {/* 插件源的精选歌单：读插件会员自己的歌单 / 收藏歌单 */}
               {!srcLocal && (
                 <>
-                  <div className="dn-grp">
-                    <span>精选歌单</span>
-                    <button onClick={() => void loadPlgPls()} title="重新读取插件的歌单">{plgPlsBusy ? '…' : '↻'}</button>
+                  <div className="dn-grp dn-grp-click" onClick={togglePlgOpen} title={plgOpen ? '收起精选歌单' : '展开精选歌单'}>
+                    <span><i className={'dn-caret-ico' + (plgOpen ? ' open' : '')}>▸</i>精选歌单<em className="dn-grp-n">{plgPls.length || ''}</em></span>
+                    <button onClick={(e) => { e.stopPropagation(); void loadPlgPls() }}
+                            title="重新读取插件的歌单">{plgPlsBusy ? '…' : '↻'}</button>
                   </div>
-                  {plgPls.map((p) => (
+                  {plgOpen && plgPls.map((p) => (
                     <button key={'pg-' + p.id} className="dn-pl" title={p.name}
                             onClick={() => void openPlgPlaylist(p.id, p.name)}>
                       <span className="dn-pl-cover" style={p.cover ? {backgroundImage: `url("${p.cover}")`} : undefined}>
@@ -2641,20 +2653,18 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       {!!p.count && <em>{p.count}</em>}
                     </button>
                   ))}
-                  {!plgPls.length && (
+                  {plgOpen && !plgPls.length && (
                     <p className="dn-empty">{plgPlsBusy ? '正在读插件的歌单…' : (plgPlsErr || '这个源还没给出歌单')}</p>
                   )}
-                  <div className="dn-grp"><span>我的歌单</span>
-                    <button onClick={() => { setPlNew(true); setPlName('') }} title="新建歌单">＋</button>
-                  </div>
                 </>
               )}
+              {/* 自建歌单只在本地音乐源出现：插件源这边交给插件的「精选歌单」 */}
               {srcLocal && (
-                <div className="dn-grp">
+                <>
+              <div className="dn-grp">
                 <span>我的歌单</span>
                 <button onClick={() => { setPlNew(true); setPlName('') }} title="新建歌单">＋</button>
-                </div>
-              )}
+              </div>
               {plNew && (
                 <div className="dn-newpl">
                   <input autoFocus value={plName} placeholder="歌单名字"
@@ -2693,35 +2703,29 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               ))}
               {!pls.length && <p className="dn-empty">点上面的 ＋ 建一个歌单，右侧「＋」把歌放进去</p>}
 
-              <div className="dn-grp"><span>{srcLocal ? '本地专辑' : '按专辑'}</span></div>
-              <div className="dn-plist">
-                {(srcLocal ? localGroups.albums : (albums as any[])).map((a: any) => (
-                  srcLocal ? (
-                    <button key={a.key}
-                            className={tab === 'local' && localFilter?.k === 'album' && localFilter.v === a.key ? 'on' : ''}
-                            onClick={() => { setLocalFilter({k: 'album', v: a.key}); setLocalSub('songs'); setTab('local') }}
-                            title={a.name + (a.artist ? ' · ' + a.artist : '')}>
-                      <span className="dn-pl-cover" style={{backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`}}>
-                        {a.cover ? '' : '♪'}
-                      </span>
-                      <span className="dn-pl-name">{a.name}</span>
-                      <em>{a.n}</em>
-                    </button>
-                  ) : (
-                    <button key={a.key} className={tab === 'library' && !plSel && libAlbum === a.key ? 'on' : ''}
-                            onClick={() => openLib(a.key)} title={a.name}>
-                      <span className="dn-pl-cover" style={{backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`}}>
-                        {a.cover ? '' : '♪'}
-                      </span>
-                      <span className="dn-pl-name">{a.name}</span>
-                      <em>{a.n}</em>
-                    </button>
-                  )
-                ))}
-                {!(srcLocal ? localGroups.albums : albums).length && (
-                  <p className="dn-empty">{srcLocal ? '本地曲库还没有专辑信息' : '收藏几首歌，这里会自动按专辑分组'}</p>
-                )}
-              </div>
+                </>
+              )}
+              {/* 本地专辑分组只属于本地音乐源 */}
+              {srcLocal && (
+                <>
+                  <div className="dn-grp"><span>本地专辑</span></div>
+                  <div className="dn-plist">
+                    {localGroups.albums.map((a) => (
+                      <button key={a.key}
+                              className={tab === 'local' && localFilter?.k === 'album' && localFilter.v === a.key ? 'on' : ''}
+                              onClick={() => { setLocalFilter({k: 'album', v: a.key}); setLocalSub('songs'); setTab('local') }}
+                              title={a.name + (a.artist ? ' · ' + a.artist : '')}>
+                        <span className="dn-pl-cover" style={{backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`}}>
+                          {a.cover ? '' : '♪'}
+                        </span>
+                        <span className="dn-pl-name">{a.name}</span>
+                        <em>{a.n}</em>
+                      </button>
+                    ))}
+                    {!localGroups.albums.length && <p className="dn-empty">本地曲库还没有专辑信息</p>}
+                  </div>
+                </>
+              )}
             </div>
 
             <div className="dn-foot">

@@ -14902,7 +14902,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.2.9";
+const BUILD_TAG = "3.3.0";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -16681,7 +16681,7 @@ function App() {
     }
     return arr;
   }, [localTracks, localSub, localFilter, lib]);
-  const albums = react.exports.useMemo(() => {
+  react.exports.useMemo(() => {
     const m2 = /* @__PURE__ */ new Map();
     for (const t2 of lib) {
       const k2 = t2.album || "\u672A\u5206\u7C7B";
@@ -16959,11 +16959,12 @@ function App() {
     if (!Array.isArray(arr))
       return [];
     const skip = /* @__PURE__ */ new Set(["home", "stations", "radio"]);
+    const isPlaylistPage = (x2) => /playlist/i.test(x2);
     const seen2 = /* @__PURE__ */ new Set();
     const out = [];
     for (const n2 of arr) {
       const page = String((n2 == null ? void 0 : n2.page) ?? "");
-      if (!page || skip.has(page) || seen2.has(page))
+      if (!page || skip.has(page) || seen2.has(page) || isPlaylistPage(page))
         continue;
       seen2.add(page);
       out.push({
@@ -16974,6 +16975,17 @@ function App() {
     }
     return out;
   }, [curPlugin, srcLocal]);
+  const [plgOpen, setPlgOpen] = react.exports.useState(() => localStorage.getItem("qqjt-plg-open") !== "0");
+  function togglePlgOpen() {
+    setPlgOpen((v2) => {
+      const n2 = !v2;
+      try {
+        localStorage.setItem("qqjt-plg-open", n2 ? "1" : "0");
+      } catch {
+      }
+      return n2;
+    });
+  }
   const [plgPls, setPlgPls] = react.exports.useState([]);
   const [plgPlsBusy, setPlgPlsBusy] = react.exports.useState(false);
   const [plgPlsErr, setPlgPlsErr] = react.exports.useState("");
@@ -18249,15 +18261,26 @@ function App() {
           className: "dn-scroll",
           children: [!srcLocal && /* @__PURE__ */ jsxs(Fragment, {
             children: [/* @__PURE__ */ jsxs("div", {
-              className: "dn-grp",
-              children: [/* @__PURE__ */ jsx("span", {
-                children: "\u7CBE\u9009\u6B4C\u5355"
+              className: "dn-grp dn-grp-click",
+              onClick: togglePlgOpen,
+              title: plgOpen ? "\u6536\u8D77\u7CBE\u9009\u6B4C\u5355" : "\u5C55\u5F00\u7CBE\u9009\u6B4C\u5355",
+              children: [/* @__PURE__ */ jsxs("span", {
+                children: [/* @__PURE__ */ jsx("i", {
+                  className: "dn-caret-ico" + (plgOpen ? " open" : ""),
+                  children: "\u25B8"
+                }), "\u7CBE\u9009\u6B4C\u5355", /* @__PURE__ */ jsx("em", {
+                  className: "dn-grp-n",
+                  children: plgPls.length || ""
+                })]
               }), /* @__PURE__ */ jsx("button", {
-                onClick: () => void loadPlgPls(),
+                onClick: (e) => {
+                  e.stopPropagation();
+                  void loadPlgPls();
+                },
                 title: "\u91CD\u65B0\u8BFB\u53D6\u63D2\u4EF6\u7684\u6B4C\u5355",
                 children: plgPlsBusy ? "\u2026" : "\u21BB"
               })]
-            }), plgPls.map((p2) => /* @__PURE__ */ jsxs("button", {
+            }), plgOpen && plgPls.map((p2) => /* @__PURE__ */ jsxs("button", {
               className: "dn-pl",
               title: p2.name,
               onClick: () => void openPlgPlaylist(p2.id, p2.name),
@@ -18273,10 +18296,12 @@ function App() {
               }), !!p2.count && /* @__PURE__ */ jsx("em", {
                 children: p2.count
               })]
-            }, "pg-" + p2.id)), !plgPls.length && /* @__PURE__ */ jsx("p", {
+            }, "pg-" + p2.id)), plgOpen && !plgPls.length && /* @__PURE__ */ jsx("p", {
               className: "dn-empty",
               children: plgPlsBusy ? "\u6B63\u5728\u8BFB\u63D2\u4EF6\u7684\u6B4C\u5355\u2026" : plgPlsErr || "\u8FD9\u4E2A\u6E90\u8FD8\u6CA1\u7ED9\u51FA\u6B4C\u5355"
-            }), /* @__PURE__ */ jsxs("div", {
+            })]
+          }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+            children: [/* @__PURE__ */ jsxs("div", {
               className: "dn-grp",
               children: [/* @__PURE__ */ jsx("span", {
                 children: "\u6211\u7684\u6B4C\u5355"
@@ -18288,157 +18313,131 @@ function App() {
                 title: "\u65B0\u5EFA\u6B4C\u5355",
                 children: "\uFF0B"
               })]
-            })]
-          }), srcLocal && /* @__PURE__ */ jsxs("div", {
-            className: "dn-grp",
-            children: [/* @__PURE__ */ jsx("span", {
-              children: "\u6211\u7684\u6B4C\u5355"
-            }), /* @__PURE__ */ jsx("button", {
-              onClick: () => {
-                setPlNew(true);
-                setPlName("");
-              },
-              title: "\u65B0\u5EFA\u6B4C\u5355",
-              children: "\uFF0B"
-            })]
-          }), plNew && /* @__PURE__ */ jsxs("div", {
-            className: "dn-newpl",
-            children: [/* @__PURE__ */ jsx("input", {
-              autoFocus: true,
-              value: plName,
-              placeholder: "\u6B4C\u5355\u540D\u5B57",
-              onChange: (e) => setPlName(e.target.value),
-              onKeyDown: (e) => {
-                if (e.key === "Enter")
-                  createFromNew();
-                if (e.key === "Escape") {
-                  setPlNew(false);
-                  setPlName("");
+            }), plNew && /* @__PURE__ */ jsxs("div", {
+              className: "dn-newpl",
+              children: [/* @__PURE__ */ jsx("input", {
+                autoFocus: true,
+                value: plName,
+                placeholder: "\u6B4C\u5355\u540D\u5B57",
+                onChange: (e) => setPlName(e.target.value),
+                onKeyDown: (e) => {
+                  if (e.key === "Enter")
+                    createFromNew();
+                  if (e.key === "Escape") {
+                    setPlNew(false);
+                    setPlName("");
+                  }
                 }
-              }
-            }), /* @__PURE__ */ jsx("button", {
-              onClick: createFromNew,
-              children: "\u5EFA"
-            })]
-          }), pls.map((p2) => (plRename == null ? void 0 : plRename.id) === p2.id ? /* @__PURE__ */ jsxs("div", {
-            className: "dn-newpl",
-            children: [/* @__PURE__ */ jsx("input", {
-              autoFocus: true,
-              value: plRename.name,
-              placeholder: "\u6B4C\u5355\u540D\u5B57",
-              onChange: (e) => setPlRename({
-                id: p2.id,
-                name: e.target.value
-              }),
-              onKeyDown: (e) => {
-                if (e.key === "Enter")
-                  commitRename();
-                if (e.key === "Escape")
-                  setPlRename(null);
-              }
-            }), /* @__PURE__ */ jsx("button", {
-              onClick: commitRename,
-              children: "\u5B58"
-            })]
-          }, p2.id) : /* @__PURE__ */ jsxs("button", {
-            className: "dn-pl" + (plSel === p2.id ? " on" : ""),
-            onClick: () => openPl(p2.id),
-            title: p2.name + "\uFF08\u53CC\u51FB\u540D\u5B57\u53EF\u6539\u540D\uFF09",
-            children: [/* @__PURE__ */ jsx("span", {
-              className: "dn-pl-cover",
-              children: "\u266A"
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-pl-name",
-              onDoubleClick: (e) => {
-                e.stopPropagation();
-                setPlRename({
+              }), /* @__PURE__ */ jsx("button", {
+                onClick: createFromNew,
+                children: "\u5EFA"
+              })]
+            }), pls.map((p2) => (plRename == null ? void 0 : plRename.id) === p2.id ? /* @__PURE__ */ jsxs("div", {
+              className: "dn-newpl",
+              children: [/* @__PURE__ */ jsx("input", {
+                autoFocus: true,
+                value: plRename.name,
+                placeholder: "\u6B4C\u5355\u540D\u5B57",
+                onChange: (e) => setPlRename({
                   id: p2.id,
-                  name: p2.name
-                });
-              },
-              children: p2.name
-            }), /* @__PURE__ */ jsx("em", {
-              children: p2.tracks.length
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-pl-ren",
-              title: "\u91CD\u547D\u540D\u8FD9\u4E2A\u6B4C\u5355",
-              onClick: (e) => {
-                e.stopPropagation();
-                setPlRename({
-                  id: p2.id,
-                  name: p2.name
-                });
-              },
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "edit-2",
-                size: 11
-              })
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-pl-del" + (plDel === p2.id ? " confirm" : ""),
-              onClick: (e) => {
-                e.stopPropagation();
-                if (plDel === p2.id)
-                  delPlaylist(p2.id);
-                else
-                  setPlDel(p2.id);
-              },
-              children: plDel === p2.id ? "\u5220?" : /* @__PURE__ */ jsx(Fi, {
-                n: "trash-2",
-                size: 11
-              })
-            })]
-          }, p2.id)), !pls.length && /* @__PURE__ */ jsx("p", {
-            className: "dn-empty",
-            children: "\u70B9\u4E0A\u9762\u7684 \uFF0B \u5EFA\u4E00\u4E2A\u6B4C\u5355\uFF0C\u53F3\u4FA7\u300C\uFF0B\u300D\u628A\u6B4C\u653E\u8FDB\u53BB"
-          }), /* @__PURE__ */ jsx("div", {
-            className: "dn-grp",
-            children: /* @__PURE__ */ jsx("span", {
-              children: srcLocal ? "\u672C\u5730\u4E13\u8F91" : "\u6309\u4E13\u8F91"
-            })
-          }), /* @__PURE__ */ jsxs("div", {
-            className: "dn-plist",
-            children: [(srcLocal ? localGroups.albums : albums).map((a) => srcLocal ? /* @__PURE__ */ jsxs("button", {
-              className: tab === "local" && (localFilter == null ? void 0 : localFilter.k) === "album" && localFilter.v === a.key ? "on" : "",
-              onClick: () => {
-                setLocalFilter({
-                  k: "album",
-                  v: a.key
-                });
-                setLocalSub("songs");
-                setTab("local");
-              },
-              title: a.name + (a.artist ? " \xB7 " + a.artist : ""),
+                  name: e.target.value
+                }),
+                onKeyDown: (e) => {
+                  if (e.key === "Enter")
+                    commitRename();
+                  if (e.key === "Escape")
+                    setPlRename(null);
+                }
+              }), /* @__PURE__ */ jsx("button", {
+                onClick: commitRename,
+                children: "\u5B58"
+              })]
+            }, p2.id) : /* @__PURE__ */ jsxs("button", {
+              className: "dn-pl" + (plSel === p2.id ? " on" : ""),
+              onClick: () => openPl(p2.id),
+              title: p2.name + "\uFF08\u53CC\u51FB\u540D\u5B57\u53EF\u6539\u540D\uFF09",
               children: [/* @__PURE__ */ jsx("span", {
                 className: "dn-pl-cover",
-                style: {
-                  backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`
-                },
-                children: a.cover ? "" : "\u266A"
+                children: "\u266A"
               }), /* @__PURE__ */ jsx("span", {
                 className: "dn-pl-name",
-                children: a.name
-              }), /* @__PURE__ */ jsx("em", {
-                children: a.n
-              })]
-            }, a.key) : /* @__PURE__ */ jsxs("button", {
-              className: tab === "library" && !plSel && libAlbum === a.key ? "on" : "",
-              onClick: () => openLib(a.key),
-              title: a.name,
-              children: [/* @__PURE__ */ jsx("span", {
-                className: "dn-pl-cover",
-                style: {
-                  backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`
+                onDoubleClick: (e) => {
+                  e.stopPropagation();
+                  setPlRename({
+                    id: p2.id,
+                    name: p2.name
+                  });
                 },
-                children: a.cover ? "" : "\u266A"
-              }), /* @__PURE__ */ jsx("span", {
-                className: "dn-pl-name",
-                children: a.name
+                children: p2.name
               }), /* @__PURE__ */ jsx("em", {
-                children: a.n
+                children: p2.tracks.length
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-pl-ren",
+                title: "\u91CD\u547D\u540D\u8FD9\u4E2A\u6B4C\u5355",
+                onClick: (e) => {
+                  e.stopPropagation();
+                  setPlRename({
+                    id: p2.id,
+                    name: p2.name
+                  });
+                },
+                children: /* @__PURE__ */ jsx(Fi, {
+                  n: "edit-2",
+                  size: 11
+                })
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-pl-del" + (plDel === p2.id ? " confirm" : ""),
+                onClick: (e) => {
+                  e.stopPropagation();
+                  if (plDel === p2.id)
+                    delPlaylist(p2.id);
+                  else
+                    setPlDel(p2.id);
+                },
+                children: plDel === p2.id ? "\u5220?" : /* @__PURE__ */ jsx(Fi, {
+                  n: "trash-2",
+                  size: 11
+                })
               })]
-            }, a.key)), !(srcLocal ? localGroups.albums : albums).length && /* @__PURE__ */ jsx("p", {
+            }, p2.id)), !pls.length && /* @__PURE__ */ jsx("p", {
               className: "dn-empty",
-              children: srcLocal ? "\u672C\u5730\u66F2\u5E93\u8FD8\u6CA1\u6709\u4E13\u8F91\u4FE1\u606F" : "\u6536\u85CF\u51E0\u9996\u6B4C\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u6309\u4E13\u8F91\u5206\u7EC4"
+              children: "\u70B9\u4E0A\u9762\u7684 \uFF0B \u5EFA\u4E00\u4E2A\u6B4C\u5355\uFF0C\u53F3\u4FA7\u300C\uFF0B\u300D\u628A\u6B4C\u653E\u8FDB\u53BB"
+            })]
+          }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+            children: [/* @__PURE__ */ jsx("div", {
+              className: "dn-grp",
+              children: /* @__PURE__ */ jsx("span", {
+                children: "\u672C\u5730\u4E13\u8F91"
+              })
+            }), /* @__PURE__ */ jsxs("div", {
+              className: "dn-plist",
+              children: [localGroups.albums.map((a) => /* @__PURE__ */ jsxs("button", {
+                className: tab === "local" && (localFilter == null ? void 0 : localFilter.k) === "album" && localFilter.v === a.key ? "on" : "",
+                onClick: () => {
+                  setLocalFilter({
+                    k: "album",
+                    v: a.key
+                  });
+                  setLocalSub("songs");
+                  setTab("local");
+                },
+                title: a.name + (a.artist ? " \xB7 " + a.artist : ""),
+                children: [/* @__PURE__ */ jsx("span", {
+                  className: "dn-pl-cover",
+                  style: {
+                    backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`
+                  },
+                  children: a.cover ? "" : "\u266A"
+                }), /* @__PURE__ */ jsx("span", {
+                  className: "dn-pl-name",
+                  children: a.name
+                }), /* @__PURE__ */ jsx("em", {
+                  children: a.n
+                })]
+              }, a.key)), !localGroups.albums.length && /* @__PURE__ */ jsx("p", {
+                className: "dn-empty",
+                children: "\u672C\u5730\u66F2\u5E93\u8FD8\u6CA1\u6709\u4E13\u8F91\u4FE1\u606F"
+              })]
             })]
           })]
         }), /* @__PURE__ */ jsxs("div", {
@@ -21728,6 +21727,12 @@ html[data-theme='dark'] .plug-kind {
 
 .dn-grp{display:flex;align-items:center;gap:6px;padding:11px 10px 6px;color:var(--dim);font-size:11.5px}
 .dn-grp span{flex:1}
+.dn-grp .dn-grp-n{font-style:normal;font-size:10.5px;color:var(--dim);opacity:.75;margin-left:5px}
+.dn-grp-click{cursor:pointer;user-select:none}
+.dn-grp-click:hover{color:var(--txt)}
+.dn-grp-click span{display:flex;align-items:center}
+.dn-caret-ico{display:inline-block;width:12px;font-style:normal;font-size:10px;transition:transform .15s ease;transform-origin:50% 50%}
+.dn-caret-ico.open{transform:rotate(90deg)}
 .dn-grp button{width:20px;height:20px;border:0;border-radius:5px;background:transparent;color:var(--dim);
   cursor:pointer;font-size:13px;line-height:1}
 .dn-grp button:hover{background:var(--hover);color:var(--acc2)}
