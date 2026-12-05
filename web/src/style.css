@@ -2916,3 +2916,22 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 .icon-tip{font-size:12px}
 .seg button img,.seg-grid button img{width:16px;height:16px;border-radius:4px;object-fit:cover;margin-right:5px;vertical-align:-3px;display:inline-block}
 .icon-grid{flex:1 1 100%}
+
+/* ── 本地伪源：子视图页签 / 专辑艺人卡片 / 音源下拉里的本地项 ── */
+.loc-tabs{display:flex;align-items:center;gap:4px;margin-left:4px;padding:3px;border-radius:10px;background:var(--chip,#f0f1f4)}
+.loc-tabs button{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;border:0;border-radius:8px;
+  background:transparent;color:var(--dim);font-size:12.5px;cursor:pointer}
+.loc-tabs button:hover{background:var(--hover)}
+.loc-tabs button.on{background:var(--bg,#fff);color:var(--txt);box-shadow:0 1px 3px rgba(16,24,40,.12);font-weight:600}
+.loc-tabs button em{font-style:normal;font-size:11px;color:var(--dim);opacity:.8}
+.dir-chip.on{border-color:var(--acc);color:var(--acc)}
+.loc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;padding:16px 2px 4px}
+.loc-card{display:flex;flex-direction:column;gap:7px;padding:10px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left}
+.loc-card:hover{background:var(--hover)}
+.loc-cover{width:100%;aspect-ratio:1/1;border-radius:10px;background:var(--chip,#eceef2) center/cover no-repeat;
+  display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dim);box-shadow:0 2px 8px rgba(16,24,40,.08)}
+.loc-cover.rnd{border-radius:50%}
+.loc-card b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc-card em{font-style:normal;font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dnp-menu .dnp-badge.loc{background:linear-gradient(135deg,#3ec27a,#1f9d5b);color:#fff;font-size:11px;font-weight:600}
+.dnp-menu .dnp-sep{height:1px;margin:4px 6px;background:var(--line,rgba(0,0,0,.07))}

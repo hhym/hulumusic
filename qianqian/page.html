@@ -14855,7 +14855,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.1.9";
+const BUILD_TAG = "3.2.0";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -14945,9 +14945,14 @@ function App() {
     return () => window.removeEventListener("keydown", esc);
   }, [plMenuOpen]);
   const enabledPl = plugins.filter((p2) => p2.id);
+  const srcLocal = homePid === "local";
+  const LOCAL_SRC = {
+    id: "local",
+    name: "\u672C\u5730\u97F3\u4E50"
+  };
   const plIdx = Math.max(0, enabledPl.findIndex((p2) => p2.id === homePid));
-  const curPlugin = enabledPl[plIdx];
-  const homePluginId = (curPlugin == null ? void 0 : curPlugin.id) || "";
+  const curPlugin = srcLocal ? LOCAL_SRC : enabledPl[plIdx];
+  const homePluginId = srcLocal ? "" : (curPlugin == null ? void 0 : curPlugin.id) || "";
   function toggleMaxApp() {
     var _a2, _b2, _c;
     const w2 = window;
@@ -14973,6 +14978,20 @@ function App() {
     setHomePid(id2);
     localStorage.setItem("qqqt-home-plugin", id2);
     setPlMenuOpen(false);
+    setErr("");
+    if (id2 === "local") {
+      setPlSel("");
+      setLibAlbum("");
+      setLocalFilter(null);
+      setLocalSub("songs");
+      setTab("local");
+      const app = G();
+      if (app == null ? void 0 : app.LocalDirs) {
+        app.LocalDirs().then((d) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {
+        });
+      }
+      return;
+    }
     setTab("home");
   }
   const [lib, setLib] = react.exports.useState([]);
@@ -15362,6 +15381,8 @@ function App() {
   const curWant = react.exports.useRef("");
   const [staleTrack, setStaleTrack] = react.exports.useState(null);
   const [localTracks, setLocalTracks] = react.exports.useState([]);
+  const [localSub, setLocalSub] = react.exports.useState("songs");
+  const [localFilter, setLocalFilter] = react.exports.useState(null);
   const [localDirs, setLocalDirs] = react.exports.useState([]);
   const [localBusy, setLocalBusy] = react.exports.useState(false);
   const [localInfo, setLocalInfo] = react.exports.useState("");
@@ -15528,6 +15549,16 @@ function App() {
     var _a2, _b2;
     if (!q2.trim() || loading)
       return;
+    if (srcLocal) {
+      const kw = q2.trim().toLowerCase();
+      const hits = localTracks.filter((t2) => (t2.name || "").toLowerCase().includes(kw) || (t2.artist || "").toLowerCase().includes(kw) || (t2.album || "").toLowerCase().includes(kw));
+      setTab("search");
+      setErr("");
+      setNeedLogin([]);
+      setList(hits);
+      setMeta(hits.length + " \u9996 \xB7 \u672C\u5730\u66F2\u5E93");
+      return;
+    }
     setLoading(true);
     setErr("");
     setMeta("");
@@ -16461,6 +16492,58 @@ function App() {
     }
     return arr;
   })();
+  const localGroups = react.exports.useMemo(() => {
+    const am = /* @__PURE__ */ new Map();
+    const tm = /* @__PURE__ */ new Map();
+    for (const t2 of localTracks) {
+      const ak2 = t2.album || "\u672A\u5206\u7C7B";
+      const ae2 = am.get(ak2);
+      if (ae2) {
+        ae2.n++;
+        ae2.tracks.push(t2);
+      } else
+        am.set(ak2, {
+          key: ak2,
+          name: ak2,
+          artist: t2.artist || "",
+          cover: t2.cover,
+          n: 1,
+          tracks: [t2]
+        });
+      const tk2 = t2.artist || "\u672A\u77E5\u827A\u4EBA";
+      const te2 = tm.get(tk2);
+      if (te2) {
+        te2.n++;
+        te2.tracks.push(t2);
+      } else
+        tm.set(tk2, {
+          key: tk2,
+          name: tk2,
+          n: 1,
+          tracks: [t2]
+        });
+    }
+    return {
+      albums: [...am.values()].sort((a, b) => a.name.localeCompare(b.name, "zh")),
+      artists: [...tm.values()].sort((a, b) => b.n - a.n)
+    };
+  }, [localTracks]);
+  const localFav = react.exports.useMemo(() => {
+    const fav2 = new Set(lib.map((t2) => t2.id));
+    return localTracks.filter((t2) => fav2.has(t2.id));
+  }, [localTracks, lib]);
+  const localView = react.exports.useMemo(() => {
+    let arr = localTracks;
+    if ((localFilter == null ? void 0 : localFilter.k) === "album")
+      arr = arr.filter((t2) => (t2.album || "\u672A\u5206\u7C7B") === localFilter.v);
+    else if ((localFilter == null ? void 0 : localFilter.k) === "artist")
+      arr = arr.filter((t2) => (t2.artist || "\u672A\u77E5\u827A\u4EBA") === localFilter.v);
+    if (localSub === "liked") {
+      const fav2 = new Set(lib.map((t2) => t2.id));
+      arr = arr.filter((t2) => fav2.has(t2.id));
+    }
+    return arr;
+  }, [localTracks, localSub, localFilter, lib]);
   const albums = react.exports.useMemo(() => {
     const m2 = /* @__PURE__ */ new Map();
     for (const t2 of lib) {
@@ -16651,6 +16734,8 @@ function App() {
   function openLocal() {
     setPlSel("");
     setLibAlbum("");
+    setLocalFilter(null);
+    setLocalSub("songs");
     setTab("local");
     const app = G();
     if (app == null ? void 0 : app.LocalDirs) {
@@ -16731,7 +16816,7 @@ function App() {
       children: [/* @__PURE__ */ jsxs("div", {
         children: [/* @__PURE__ */ jsx("h1", {
           className: "page-h1 ph-" + tab,
-          children: tab === "home" ? "\u9996\u9875" : tab === "library" ? "\u6211\u7684\u6536\u85CF" : tab === "radio" ? "\u7535\u53F0" : tab === "podcast" ? "\u542C\u4E66" : tab === "local" ? "\u4E50\u5E93" : tab === "queue" ? "\u64AD\u5355" : tab === "plugins" ? "\u63D2\u4EF6" : tab === "settings" ? "\u8BBE\u7F6E" : tab === "lyric" ? "\u6B4C\u8BCD" : "\u641C\u7D22\u7ED3\u679C"
+          children: tab === "home" ? "\u9996\u9875" : tab === "library" ? "\u6211\u7684\u6536\u85CF" : tab === "radio" ? "\u7535\u53F0" : tab === "podcast" ? "\u542C\u4E66" : tab === "local" ? srcLocal ? "\u672C\u5730\u97F3\u4E50" : "\u4E50\u5E93" : tab === "queue" ? "\u64AD\u5355" : tab === "plugins" ? "\u63D2\u4EF6" : tab === "settings" ? "\u8BBE\u7F6E" : tab === "lyric" ? "\u6B4C\u8BCD" : "\u641C\u7D22\u7ED3\u679C"
         }), /* @__PURE__ */ jsx("p", {
           children: meta || (tab === "home" ? "\u5F53\u524D\u63D2\u4EF6\u7684\u9996\u9875\uFF0C\u70B9\u5361\u7247\u76F4\u63A5\u64AD" : tab === "radio" ? "\u7F51\u7EDC\u76F4\u64AD\uFF0C\u70B9\u53F0\u5373\u542C" : tab === "podcast" ? "\u641C\u6709\u58F0\u4E66\u3001\u64AD\u5BA2\u8282\u76EE" : tab === "local" ? localInfo || "\u9009\u4E00\u4E2A\u97F3\u4E50\u6587\u4EF6\u5939\uFF0C\u626B\u51FA\u6765\u7684\u6B4C\u76F4\u63A5\u64AD\uFF08\u540C\u540D .lrc \u4F1A\u5F53\u6B4C\u8BCD\uFF09" : tab === "queue" ? "\u6B63\u5728\u653E\u7684 + \u63A5\u4E0B\u6765\u8981\u653E\u7684\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u8DF3\u8FC7\u53BB" : tab === "plugins" ? "\u5BFC\u5165 MyGo / MusicFree \u63D2\u4EF6\uFF0C\u6269\u5C55\u97F3\u6E90" : tab === "settings" ? "\u504F\u597D\u8BBE\u7F6E\uFF0C\u6539\u5B8C\u8BB0\u5F97\u70B9\u4FDD\u5B58" : tab === "lyric" ? "\u8DDF\u7740\u5531\uFF0C\u53EF\u5207\u5361\u62C9OK \u5927\u884C / \u6574\u6BB5\u6EDA\u52A8" : "\u8F93\u5165\u5173\u952E\u8BCD\u5F00\u59CB\u641C\u7D22")
         })]
@@ -16872,6 +16957,26 @@ function App() {
           onClick: pickLocalDir,
           disabled: localBusy,
           children: localBusy ? "\u626B\u63CF\u4E2D\u2026" : "\u9009\u97F3\u4E50\u6587\u4EF6\u5939"
+        }), /* @__PURE__ */ jsx("div", {
+          className: "loc-tabs",
+          children: [["songs", "\u6B4C\u66F2", localTracks.length], ["albums", "\u4E13\u8F91", localGroups.albums.length], ["artists", "\u827A\u4EBA", localGroups.artists.length], ["liked", "\u6211\u559C\u6B22\u7684\u97F3\u4E50", localFav.length]].map(([k2, lab, n2]) => /* @__PURE__ */ jsxs("button", {
+            className: localSub === k2 && !localFilter ? "on" : "",
+            onClick: () => {
+              setLocalFilter(null);
+              setLocalSub(k2);
+            },
+            children: [lab, /* @__PURE__ */ jsx("em", {
+              children: n2
+            })]
+          }, k2))
+        }), localFilter && /* @__PURE__ */ jsxs("span", {
+          className: "dir-chip on",
+          title: localFilter.v,
+          children: [localFilter.k === "album" ? "\u4E13\u8F91" : "\u827A\u4EBA", "\uFF1A", localFilter.v, /* @__PURE__ */ jsx("button", {
+            onClick: () => setLocalFilter(null),
+            title: "\u53D6\u6D88\u7B5B\u9009",
+            children: "\xD7"
+          })]
         }), localDirs.map((d) => /* @__PURE__ */ jsxs("span", {
           className: "dir-chip",
           title: d,
@@ -16881,7 +16986,55 @@ function App() {
             children: "\xD7"
           })]
         }, d))]
-      }), localTracks.length > 0 ? /* @__PURE__ */ jsxs("div", {
+      }), localTracks.length > 0 && localSub === "albums" && !localFilter ? /* @__PURE__ */ jsxs("div", {
+        className: "loc-grid",
+        children: [localGroups.albums.map((a) => /* @__PURE__ */ jsxs("button", {
+          className: "loc-card",
+          onClick: () => {
+            setLocalFilter({
+              k: "album",
+              v: a.key
+            });
+            setLocalSub("songs");
+          },
+          title: a.name,
+          children: [/* @__PURE__ */ jsx("span", {
+            className: "loc-cover",
+            style: a.cover ? {
+              backgroundImage: `url("${a.cover}")`
+            } : void 0,
+            children: a.cover ? "" : "\u266A"
+          }), /* @__PURE__ */ jsx("b", {
+            children: a.name
+          }), /* @__PURE__ */ jsxs("em", {
+            children: [a.artist || "\u672A\u77E5\u827A\u4EBA", " \xB7 ", a.n, " \u9996"]
+          })]
+        }, a.key)), !localGroups.albums.length && /* @__PURE__ */ jsx("div", {
+          className: "empty",
+          children: "\u672C\u5730\u6B4C\u90FD\u6CA1\u6709\u4E13\u8F91\u6807\u7B7E"
+        })]
+      }) : localTracks.length > 0 && localSub === "artists" && !localFilter ? /* @__PURE__ */ jsx("div", {
+        className: "loc-grid",
+        children: localGroups.artists.map((a) => /* @__PURE__ */ jsxs("button", {
+          className: "loc-card",
+          onClick: () => {
+            setLocalFilter({
+              k: "artist",
+              v: a.key
+            });
+            setLocalSub("songs");
+          },
+          title: a.name,
+          children: [/* @__PURE__ */ jsx("span", {
+            className: "loc-cover rnd",
+            children: a.name.trim().slice(0, 1) || "?"
+          }), /* @__PURE__ */ jsx("b", {
+            children: a.name
+          }), /* @__PURE__ */ jsxs("em", {
+            children: [a.n, " \u9996"]
+          })]
+        }, a.key))
+      }) : localTracks.length > 0 ? /* @__PURE__ */ jsxs("div", {
         className: "list",
         children: [/* @__PURE__ */ jsxs("div", {
           className: "thead",
@@ -16899,7 +17052,7 @@ function App() {
           }), /* @__PURE__ */ jsx("span", {
             children: "\u65F6\u957F"
           }), /* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsx("span", {}), layout === "desk" && /* @__PURE__ */ jsx("span", {})]
-        }), localTracks.map((t2, i) => /* @__PURE__ */ jsxs("div", {
+        }), localView.map((t2, i) => /* @__PURE__ */ jsxs("div", {
           className: "row" + ((cur == null ? void 0 : cur.id) === t2.id ? " on" : ""),
           children: [/* @__PURE__ */ jsx("button", {
             className: "idx",
@@ -16982,7 +17135,7 @@ function App() {
         }, t2.id + i))]
       }) : /* @__PURE__ */ jsx("div", {
         className: "empty",
-        children: localBusy ? "\u626B\u63CF\u4E2D\u2026" : localInfo ? localInfo + "\u3002\u6CA1\u8BC6\u522B\u5230\u97F3\u9891\u6587\u4EF6\uFF1F\u786E\u8BA4\u6B4C\u5C31\u5728\u8FD9\u4E2A\u6587\u4EF6\u5939\u91CC\uFF08\u652F\u6301 mp3 / flac / m4a / aac / wav / ogg / opus / wma / ape\uFF09\u3002" : "\u8FD8\u6CA1\u626B\u5230\u6B4C\u3002\u70B9\u4E0A\u9762\u7684\u6309\u94AE\u6311\u4E00\u4E2A\u653E\u97F3\u4E50\u7684\u6587\u4EF6\u5939\u3002"
+        children: localBusy ? "\u626B\u63CF\u4E2D\u2026" : localSub === "liked" ? "\u672C\u5730\u66F2\u5E93\u91CC\u8FD8\u6CA1\u70B9\u8FC7\u2665" : localInfo ? localInfo + "\u3002\u6CA1\u8BC6\u522B\u5230\u97F3\u9891\u6587\u4EF6\uFF1F\u786E\u8BA4\u6B4C\u5C31\u5728\u8FD9\u4E2A\u6587\u4EF6\u5939\u91CC\uFF08\u652F\u6301 mp3 / flac / m4a / aac / wav / ogg / opus / wma / ape\uFF09\u3002" : "\u8FD8\u6CA1\u626B\u5230\u6B4C\u3002\u70B9\u4E0A\u9762\u7684\u6309\u94AE\u6311\u4E00\u4E2A\u653E\u97F3\u4E50\u7684\u6587\u4EF6\u5939\u3002"
       })]
     }) : tab === "queue" ? /* @__PURE__ */ jsxs("div", {
       className: "queue-page",
@@ -17553,7 +17706,23 @@ function App() {
               onClick: () => setPlMenuOpen(false)
             }), /* @__PURE__ */ jsxs("div", {
               className: "dnp-menu",
-              children: [enabledPl.map((p2, i) => /* @__PURE__ */ jsxs("button", {
+              children: [/* @__PURE__ */ jsxs("button", {
+                className: srcLocal ? "on" : "",
+                onClick: () => pickPlugin("local"),
+                title: "\u672C\u5730\u97F3\u4E50\uFF08\u672C\u5730\u66F2\u5E93 / \u6B4C\u5355 / \u559C\u6B22\uFF09",
+                children: [/* @__PURE__ */ jsx("span", {
+                  className: "dnp-badge sm loc",
+                  children: "\u672C"
+                }), /* @__PURE__ */ jsx("span", {
+                  className: "dnp-name",
+                  children: "\u672C\u5730\u97F3\u4E50"
+                }), srcLocal && /* @__PURE__ */ jsx("span", {
+                  className: "dnp-tick",
+                  children: "\u2713"
+                })]
+              }), /* @__PURE__ */ jsx("div", {
+                className: "dnp-sep"
+              }), enabledPl.map((p2, i) => /* @__PURE__ */ jsxs("button", {
                 className: p2.id === (curPlugin == null ? void 0 : curPlugin.id) ? "on" : "",
                 onClick: () => pickPlugin(p2.id),
                 title: p2.name,
@@ -17602,8 +17771,13 @@ function App() {
         }), /* @__PURE__ */ jsxs("nav", {
           className: "dn-quick",
           children: [/* @__PURE__ */ jsxs("button", {
-            className: tab === "home" ? "on" : "",
-            onClick: () => setTab("home"),
+            className: tab === "home" || srcLocal && tab === "local" && localSub === "songs" && !localFilter ? "on" : "",
+            onClick: () => {
+              if (srcLocal)
+                openLocal();
+              else
+                setTab("home");
+            },
             children: [/* @__PURE__ */ jsx("span", {
               className: "dn-ico",
               children: /* @__PURE__ */ jsx(Fi, {
@@ -17659,9 +17833,56 @@ function App() {
             }), /* @__PURE__ */ jsx("em", {
               children: localTracks.length
             })]
+          }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+            children: [/* @__PURE__ */ jsxs("button", {
+              className: tab === "local" && localSub === "albums" ? "on" : "",
+              onClick: () => {
+                setLocalFilter(null);
+                setLocalSub("albums");
+                setTab("local");
+              },
+              children: [/* @__PURE__ */ jsx("span", {
+                className: "dn-ico",
+                children: /* @__PURE__ */ jsx(Fi, {
+                  n: "disc",
+                  size: 14
+                })
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-lab",
+                children: "\u4E13\u8F91"
+              }), /* @__PURE__ */ jsx("em", {
+                children: localGroups.albums.length
+              })]
+            }), /* @__PURE__ */ jsxs("button", {
+              className: tab === "local" && localSub === "artists" ? "on" : "",
+              onClick: () => {
+                setLocalFilter(null);
+                setLocalSub("artists");
+                setTab("local");
+              },
+              children: [/* @__PURE__ */ jsx("span", {
+                className: "dn-ico",
+                children: /* @__PURE__ */ jsx(Fi, {
+                  n: "user",
+                  size: 14
+                })
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-lab",
+                children: "\u827A\u4EBA"
+              }), /* @__PURE__ */ jsx("em", {
+                children: localGroups.artists.length
+              })]
+            })]
           }), /* @__PURE__ */ jsxs("button", {
-            className: tab === "library" && !plSel && !libAlbum ? "on" : "",
-            onClick: () => openLib(""),
+            className: tab === "library" && !plSel && !libAlbum || tab === "local" && localSub === "liked" ? "on" : "",
+            onClick: () => {
+              if (srcLocal) {
+                setLocalFilter(null);
+                setLocalSub("liked");
+                setTab("local");
+              } else
+                openLib("");
+            },
             children: [/* @__PURE__ */ jsx("span", {
               className: "dn-ico",
               children: /* @__PURE__ */ jsx(Fi, {
@@ -17672,7 +17893,7 @@ function App() {
               className: "dn-lab",
               children: "\u559C\u6B22"
             }), /* @__PURE__ */ jsx("em", {
-              children: lib.length
+              children: srcLocal ? localFav.length : lib.length
             })]
           })]
         }), /* @__PURE__ */ jsxs("div", {
@@ -17781,11 +18002,34 @@ function App() {
           }), /* @__PURE__ */ jsx("div", {
             className: "dn-grp",
             children: /* @__PURE__ */ jsx("span", {
-              children: "\u6309\u4E13\u8F91"
+              children: srcLocal ? "\u672C\u5730\u4E13\u8F91" : "\u6309\u4E13\u8F91"
             })
           }), /* @__PURE__ */ jsxs("div", {
             className: "dn-plist",
-            children: [albums.map((a) => /* @__PURE__ */ jsxs("button", {
+            children: [(srcLocal ? localGroups.albums : albums).map((a) => srcLocal ? /* @__PURE__ */ jsxs("button", {
+              className: tab === "local" && (localFilter == null ? void 0 : localFilter.k) === "album" && localFilter.v === a.key ? "on" : "",
+              onClick: () => {
+                setLocalFilter({
+                  k: "album",
+                  v: a.key
+                });
+                setLocalSub("songs");
+                setTab("local");
+              },
+              title: a.name + (a.artist ? " \xB7 " + a.artist : ""),
+              children: [/* @__PURE__ */ jsx("span", {
+                className: "dn-pl-cover",
+                style: {
+                  backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`
+                },
+                children: a.cover ? "" : "\u266A"
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-pl-name",
+                children: a.name
+              }), /* @__PURE__ */ jsx("em", {
+                children: a.n
+              })]
+            }, a.key) : /* @__PURE__ */ jsxs("button", {
               className: tab === "library" && !plSel && libAlbum === a.key ? "on" : "",
               onClick: () => openLib(a.key),
               title: a.name,
@@ -17801,9 +18045,9 @@ function App() {
               }), /* @__PURE__ */ jsx("em", {
                 children: a.n
               })]
-            }, a.key)), !albums.length && /* @__PURE__ */ jsx("p", {
+            }, a.key)), !(srcLocal ? localGroups.albums : albums).length && /* @__PURE__ */ jsx("p", {
               className: "dn-empty",
-              children: "\u6536\u85CF\u51E0\u9996\u6B4C\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u6309\u4E13\u8F91\u5206\u7EC4"
+              children: srcLocal ? "\u672C\u5730\u66F2\u5E93\u8FD8\u6CA1\u6709\u4E13\u8F91\u4FE1\u606F" : "\u6536\u85CF\u51E0\u9996\u6B4C\uFF0C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u6309\u4E13\u8F91\u5206\u7EC4"
             })]
           })]
         }), /* @__PURE__ */ jsxs("div", {
@@ -22215,6 +22459,25 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 .icon-tip{font-size:12px}
 .seg button img,.seg-grid button img{width:16px;height:16px;border-radius:4px;object-fit:cover;margin-right:5px;vertical-align:-3px;display:inline-block}
 .icon-grid{flex:1 1 100%}
+
+/* ── 本地伪源：子视图页签 / 专辑艺人卡片 / 音源下拉里的本地项 ── */
+.loc-tabs{display:flex;align-items:center;gap:4px;margin-left:4px;padding:3px;border-radius:10px;background:var(--chip,#f0f1f4)}
+.loc-tabs button{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 11px;border:0;border-radius:8px;
+  background:transparent;color:var(--dim);font-size:12.5px;cursor:pointer}
+.loc-tabs button:hover{background:var(--hover)}
+.loc-tabs button.on{background:var(--bg,#fff);color:var(--txt);box-shadow:0 1px 3px rgba(16,24,40,.12);font-weight:600}
+.loc-tabs button em{font-style:normal;font-size:11px;color:var(--dim);opacity:.8}
+.dir-chip.on{border-color:var(--acc);color:var(--acc)}
+.loc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px;padding:16px 2px 4px}
+.loc-card{display:flex;flex-direction:column;gap:7px;padding:10px;border:0;border-radius:12px;background:transparent;cursor:pointer;text-align:left}
+.loc-card:hover{background:var(--hover)}
+.loc-cover{width:100%;aspect-ratio:1/1;border-radius:10px;background:var(--chip,#eceef2) center/cover no-repeat;
+  display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dim);box-shadow:0 2px 8px rgba(16,24,40,.08)}
+.loc-cover.rnd{border-radius:50%}
+.loc-card b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loc-card em{font-style:normal;font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dnp-menu .dnp-badge.loc{background:linear-gradient(135deg,#3ec27a,#1f9d5b);color:#fff;font-size:11px;font-weight:600}
+.dnp-menu .dnp-sep{height:1px;margin:4px 6px;background:var(--line,rgba(0,0,0,.07))}
 
 </style>
 </head>
