@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 
 	_ "embed"
@@ -50,6 +51,16 @@ func ensureBuiltinFFmpeg() string {
 		ffmpegPath = dst
 	})
 	return ffmpegPath
+}
+
+// isBuiltinFFmpeg 判断某个 ffmpeg 路径是不是本程序解压出来的内置那份。
+// 转码出错时要靠它区分「内置的也不支持这个编码」和「用户填的路径跑不起来」。
+func isBuiltinFFmpeg(p string) bool {
+	b := ensureBuiltinFFmpeg()
+	if b == "" || p == "" {
+		return false
+	}
+	return strings.EqualFold(filepath.Clean(p), filepath.Clean(b))
 }
 
 // resolveFFmpeg：能直接跑就用插件/用户给的那个，跑不起来才回退内置。

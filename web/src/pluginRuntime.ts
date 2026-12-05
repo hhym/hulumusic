@@ -7,7 +7,7 @@
    对外函数签名保持和之前一致（pluginSearch / pluginMediaSource / pluginLyric），
    页面代码不用跟着改。 */
 
-import {clearMyGoCache, mygoLyric, mygoSearch, mygoStream} from './mygoRuntime'
+import {clearMyGoCache, mygoLyric, mygoPlayed, mygoSearch, mygoStream} from './mygoRuntime'
 import {clearMusicFreeCache, mfLyric, mfMediaSource, mfSearch} from './musicfreeRuntime'
 
 type AnyObj = Record<string, any>
@@ -106,11 +106,18 @@ export async function pluginMediaSource(
   pluginId: string,
   item: AnyObj,
   quality = 'standard'
-): Promise<{url: string; referer: string}> {
+): Promise<{url: string; referer: string; cookie: string; ua: string}> {
   if ((await pluginKindOf(pluginId)) === 'musicfree') {
-    return await mfMediaSource(pluginId, item, quality)
+    const m = await mfMediaSource(pluginId, item, quality)
+    return {url: m.url, referer: m.referer, cookie: '', ua: ''}
   }
   return await mygoStream(pluginId, item, quality)
+}
+
+/** 通知插件「又放了一首」。只有 mygo 规范有这个钩子（歌词插件靠它后台补 .lrc）。 */
+export async function pluginPlayed(pluginId: string): Promise<void> {
+  if ((await pluginKindOf(pluginId)) === 'musicfree') return
+  await mygoPlayed(pluginId)
 }
 
 export async function pluginLyric(

@@ -1106,7 +1106,7 @@ export async function mygoStream(
   id: string,
   item: AnyObj,
   quality = 'standard'
-): Promise<{url: string; referer: string}> {
+): Promise<{url: string; referer: string; cookie: string; ua: string}> {
   const mod = await loadMyGoPlugin(id)
   if (typeof mod.stream !== 'function') throw new Error('这个插件不支持取流')
   const sid = String(item?.id ?? item?.raw?.id ?? '')
@@ -1115,7 +1115,9 @@ export async function mygoStream(
   if (!url) throw new Error('插件没给播放地址（可能是 VIP 曲或无版权）')
   const headers = res?.headers || {}
   const referer = headers.Referer || headers.referer || ''
-  return {url, referer}
+  const cookie = headers.Cookie || headers.cookie || ''
+  const ua = headers['User-Agent'] || headers['user-agent'] || headers.ua || ''
+  return {url, referer, cookie: String(cookie || ''), ua: String(ua || '')}
 }
 
 export async function mygoLyric(
@@ -1433,4 +1435,13 @@ export async function mygoStations(id: string): Promise<AnyObj[]> {
   if (typeof mod.stations !== 'function') return []
   const res = await mod.stations()
   return Array.isArray(res) ? res : []
+}
+
+/** 通知插件「又放了一首」：歌词类插件靠这个钩子在后台把同名 .lrc 写到歌旁边。 */
+export async function mygoPlayed(id: string): Promise<void> {
+  const mod = await loadMyGoPlugin(id)
+  if (typeof mod.played !== 'function') return
+  try {
+    await mod.played()
+  } catch { /* 插件自己的后台任务，失败不该打扰播放 */ }
 }

@@ -3,6 +3,9 @@ package qianqian
 import (
 	"bufio"
 	"bytes"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -22,12 +25,16 @@ import (
    而且跨域 m3u8 也麻烦。所以本地起一个 HTTP 服务，把目标 URL 编码进 query，
    由 Go 带上正确的头去取，再原样转发给播放器。 */
 
-var proxyOnce sync.Once
-var proxyBase string
-var proxyRoot string
+var (
+	proxyOnce  sync.Once
+	proxyBase  string
+	proxyRoot  string
+	proxyToken string // 进程内随机口令：/a 与 /t 必须带 t= 才能访问
+)
 
 func (a *App) ensureProxy() string {
 	proxyOnce.Do(func() {
+		proxyToken = newProxyToken()
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			return
@@ -35,6 +42,8 @@ func (a *App) ensureProxy() string {
 		port := ln.Addr().(*net.TCPAddr).Port
 		mux := http.NewServeMux()
 		mux.HandleFunc("/a", handleAudioProxy)
+		// 浏览器放不了的封装（ALAC / APE 等）走这里用内置 ffmpeg 现转成 mp3
+		mux.HandleFunc("/t", handleTranscode)
 		// 内置黑胶封面池：前端 cover 为空时按曲目 id 挑一张（/cover/vinyl-0N.jpg）
 		mux.HandleFunc("/cover/", handleCover)
 		// 界面也从这个真实 origin 提供。about:blank（NavigateToString）
@@ -54,6 +63,34 @@ func (a *App) ensureProxy() string {
 		proxyBase = proxyRoot + "/a"
 	})
 	return proxyBase
+}
+
+// newProxyToken 生成本次进程的随机口令。/a、/t 虽然只听 127.0.0.1，
+// 同机其它进程照样能连；带上只有本进程知道的口令，外部就拿不到可用的
+// 取流/转码地址（这两个口子能带任意头去请求任意地址）。
+func newProxyToken() string {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("%x", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
+}
+
+// proxyGuard 校验 t= 参数；不对就 403。缺口令时一律拒绝，不 fail-open。
+func proxyGuard(w http.ResponseWriter, r *http.Request) bool {
+	t := r.URL.Query().Get("t")
+	if proxyToken == "" || subtle.ConstantTimeCompare([]byte(t), []byte(proxyToken)) != 1 {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
+// proxyURL 拼一个带口令的代理地址；所有 /a、/t 的地址都从这里过，
+// 避免哪一处漏加 t= 就被 403。
+func proxyURL(path string, q url.Values) string {
+	q.Set("t", proxyToken)
+	return proxyRoot + path + "?" + q.Encode()
 }
 
 // proxyBase 返回已启动的代理基址（未启动则为空）。
@@ -91,6 +128,9 @@ func allowAudioCORS(w http.ResponseWriter, r *http.Request) bool {
 
 func handleAudioProxy(w http.ResponseWriter, r *http.Request) {
 	if allowAudioCORS(w, r) {
+		return
+	}
+	if !proxyGuard(w, r) {
 		return
 	}
 	enc := r.URL.Query().Get("u")

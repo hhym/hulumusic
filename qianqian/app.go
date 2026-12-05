@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/egoist/mygo"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -204,8 +205,7 @@ func (a *App) ChartTracks(id string) ([]Track, string) {
 
 // StreamURL 返回一个本地代理地址，前端直接丢给 <audio>。
 func (a *App) StreamURL(id string) (string, string) {
-	base := a.ensureProxy()
-	if base == "" {
+	if a.ensureProxy() == "" {
 		return "", "本地代理没起来"
 	}
 	var target string
@@ -255,7 +255,11 @@ func (a *App) StreamURL(id string) (string, string) {
 	if live {
 		suffix = "&r=1" // 直播流要过 MP3 帧净化器，剥掉 junk 头和 ICY 元数据
 	}
-	return base + "?u=" + encodeTarget(target) + suffix, ""
+	q := url.Values{"u": {encodeTarget(target)}}
+	if suffix != "" {
+		q.Set("r", "1")
+	}
+	return proxyURL("/a", q), ""
 }
 
 // ---------- 歌词 ----------

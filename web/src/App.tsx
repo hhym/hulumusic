@@ -13,6 +13,7 @@ import {
   encodePluginTrack,
   pluginLyric,
   pluginMediaSource,
+  pluginPlayed,
   pluginSearch,
 } from './pluginRuntime'
 import {mygoAccount, mygoSignIn, mygoSignOut, type MyGoItem} from './mygoRuntime'
@@ -24,6 +25,7 @@ import {useMediaSession} from './player/mediaSession'
 import {loadSession, saveSession} from './player/session'
 import {withTimeout as withTimeoutSignal, isCancelled} from './player/limit'
 import {withPoolCover, fallbackCover} from './player/coverPool'
+import {playWithFallback} from './player/playChain'
 import Visualizer from './Visualizer'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
@@ -168,7 +170,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.1.7'
+const BUILD_TAG = '3.1.8'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -596,6 +598,8 @@ export default function App() {
   }, [])
 
   // 本地乐库
+  const curWant = useRef('')
+  const [staleTrack, setStaleTrack] = useState<Track | null>(null)
   const [localTracks, setLocalTracks] = useState<Track[]>([])
   const [localDirs, setLocalDirs] = useState<string[]>([])
   const [localBusy, setLocalBusy] = useState(false)
@@ -926,6 +930,7 @@ export default function App() {
       const qi = srcList.findIndex((x) => x.id === t.id)
       setQueue(qi >= 0 ? {list: srcList, idx: qi} : {list: [t], idx: 0})
     }
+    let srcAny: any = null
     try {
       let url = ''
       if (t.source === 'plugin') {
@@ -935,6 +940,7 @@ export default function App() {
         // 一集几十分钟的音频要转几十秒，所以这里给足时间并提前告诉用户在干什么。
         setErr('正在准备音频：这类源要用内置 ffmpeg 转码，长音频可能要几十秒')
         const src = await withTimeout(pluginMediaSource(ref.pluginId, ref.item), 45000, '插件取流')
+        srcAny = src
         setErr('')
         const proxied: any = await withTimeout(call<any>('PluginPlayURL', src.url, src.referer || ''), 8000, '打开本地代理')
         url = typeof proxied === 'string' && /^(http|blob|data):/.test(proxied) ? proxied : ''
@@ -945,16 +951,30 @@ export default function App() {
         if (!url) { setErr(typeof raw === 'string' && raw.trim() ? raw : '拿不到播放地址'); return }
       }
       setCur(t); setLyric([]); setPos(0); setDur(0)
+      curWant.current = t.id
       const a = audio.current!
       stopFade(a)
-      a.src = url
-      a.load()
       // 起播从 0 音量淡进来，避免切歌时「啪」一下
       a.volume = 0
+      // 直连失败两次就交给后端用内置 ffmpeg 现转（ALAC/APE/HE-AAC 这些浏览器不认的）
+      const wantId = t.id
+      const adapter = {
+        get src() { return a.src },
+        set src(v: string) { a.src = v },
+        load() { a.load() },
+        play() { return a.play() },
+      }
       try {
-        await a.play()
+        await playWithFallback(url, {
+          audio: adapter,
+          isStillCurrent: () => curWant.current === wantId,
+          transcode: async (u: string) => String((await call<any>('TranscodeURL', u,
+            srcAny?.referer || '', srcAny?.cookie || '', srcAny?.ua || '').catch(() => '')) || ''),
+          transcodeError: async (u: string) => String((await call<any>('TranscodeError', u).catch(() => '')) || ''),
+          onTranscoding: () => setErr('这段音频浏览器放不了，正在用内置 ffmpeg 现转…'),
+        })
       } catch (pe: any) {
-        throw new Error(await explainPlayFail(url, pe))
+        throw new Error(await explainPlayFail(a.src || url, pe))
       }
       // 上次中断的位置：同一首歌才接，别的歌照常从头
       const pend = pendingPos.current
@@ -977,6 +997,7 @@ export default function App() {
         callResult<LyricLine[]>('Lyric', t.id)
           .then(({data}) => setLyric(toArr<LyricLine>(data)))
           .catch(() => {})
+        if (t.source === 'local') kickLocalLyric(t)
       } else if (t.source === 'plugin') {
         const ref = decodePluginTrackId(t.id)
         if (ref) pluginLyric(ref.pluginId, ref.item).then((l) => setLyric(toArr<LyricLine>(l))).catch(() => {})
@@ -1198,18 +1219,69 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     } finally { setLocalBusy(false) }
   }
 
+  // 本地曲库：挂载时先读后端索引缓存（library-index.json），几千首的库不必每次
+  // 启动都遍历一遍目录；只有签名对不上（新增/删改了文件）时后端才重扫那一段。
+  useEffect(() => {
+    const app: any = G()
+    if (!app?.LocalLibraryHead) return
+    let alive = true
+    ;(async () => {
+      try {
+        // 分页：整库一次过桥在真机上要 6~7 秒，先拿 150 首出首屏，剩下的按页补。
+        const r: any = await app.LocalLibraryHead(150)
+        const scan = Array.isArray(r) ? (r[0] || {}) : (r || {})
+        if (!alive) return
+        const tracks = toArr<Track>(scan.tracks)
+        if (!tracks.length) return
+        const total = Number(scan.total) || tracks.length
+        setLocalTracks(tracks)
+        const at = Number(scan.builtAt) || 0
+        const when = at ? new Date(at * 1000).toLocaleString() : ''
+        setLocalInfo(`本地曲库 ${total} 首` + (scan.cached ? `（索引缓存${when ? ' · ' + when : ''}）` : ''))
+        let off = tracks.length
+        while (alive && off < total) {
+          const pr: any = await app.LocalPage(off, 300)
+          if (!alive) break
+          const ps = Array.isArray(pr) ? (pr[0] || {}) : (pr || {})
+          const more = toArr<Track>(ps.tracks)
+          if (!more.length) break
+          off += more.length
+          setLocalTracks((prev) => {
+            const seen = new Set(prev.map((x) => x.id))
+            const add = more.filter((x) => !seen.has(x.id))
+            return add.length ? prev.concat(add) : prev
+          })
+          await new Promise((res) => setTimeout(res, 0))
+        }
+      } catch { /* 后端没有这个方法（老版本）就退回手动扫 */ }
+    })()
+    return () => { alive = false }
+  }, [])
+
+  // 手动重扫：用户刚挑完文件夹 / 加删了文件，force=true 走真遍历。
   async function scanLocalDir(dir: string) {
     const app: any = G()
-    if (!app?.ScanLocalMusic) return
+    if (!app) return
     setLocalBusy(true); setErr('')
     try {
-      const r: any = await app.ScanLocalMusic(dir)
-      // 新签名返回结构体 {tracks, scanned, audio, dirs, skipped, err}
-      const scan = Array.isArray(r) ? (r[0] || {}) : (r || {})
-      const tracks = toArr<Track>(scan.tracks)
+      let scan: any = null
+      let tracks: Track[] = []
+      if (app.LocalLibrary) {
+        const r: any = await app.LocalLibrary(true)
+        scan = Array.isArray(r) ? (r[0] || {}) : (r || {})
+        tracks = toArr<Track>(scan.tracks)
+      } else if (app.ScanLocalMusic) {
+        const r: any = await app.ScanLocalMusic(dir)
+        scan = Array.isArray(r) ? (r[0] || {}) : (r || {})
+        tracks = toArr<Track>(scan.tracks)
+      } else {
+        return
+      }
       setLocalTracks(tracks)
-      const stat = `扫过 ${scan.scanned ?? 0} 个文件（${scan.dirs ?? 0} 个目录），识别 ${tracks.length} 首`
-      setLocalInfo(stat + (scan.skipped ? `，${scan.skipped} 项读不进去` : ''))
+      const stat = scan.total
+        ? `曲库 ${scan.total} 首`
+        : `识别 ${tracks.length} 首`
+      setLocalInfo(stat)
       if (scan.err) setErr(String(scan.err))
       const dirs: any = await app.LocalDirs?.()
       setLocalDirs(Array.isArray(dirs) ? dirs.map(String) : [])
@@ -1217,6 +1289,73 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     } catch (e: any) {
       setErr(String(e?.message || e))
     } finally { setLocalBusy(false) }
+  }
+
+  // 补歌词：直连 LRCLib，命中就写同名 .lrc；正在放这首的话顺手重读一遍
+  async function grabLyric(t: Track) {
+    if (t.source !== 'local') { setToast('只有本地曲目能这样补歌词'); return }
+    setToast('正在找歌词…')
+    try {
+      // 这个绑定只回一句话（成功/失败都是字符串），别走 callResult 的拆包逻辑
+      const r: any = await call<string>('FetchLocalLyric', t.id).catch(() => '')
+      const msg = typeof r === 'string' ? r : String(r ?? '')
+      setToast(msg || '没拿到歌词')
+      if (msg.indexOf('已补好') >= 0 && cur?.id === t.id) {
+        const {data} = await callResult<LyricLine[]>('Lyric', t.id)
+        const lines = toArr<LyricLine>(data)
+        if (lines.length) setLyric(lines)
+      }
+    } catch (e: any) {
+      setToast('补歌词失败：' + String(e?.message || e))
+    }
+  }
+
+  // 定位文件：资源管理器打开目录并选中这首（Go 侧 explorer /select）
+  async function revealTrack(t: Track) {
+    if (t.source !== 'local') { setToast('只有本地曲目能定位文件'); return }
+    try {
+      const r: any = await call<string>('RevealTrack', t.id).catch(() => '')
+      const msg = typeof r === 'string' ? r : String(r ?? '')
+      // 文件没了这条最常遇到：变成可操作的小条，别只闪一下
+      if (msg.indexOf('文件不在了') >= 0) { setStaleTrack(t); setToast(''); return }
+      setToast(msg || '已在文件管理器里选中')
+    } catch (e: any) {
+      setToast('定位失败：' + String(e?.message || e))
+    }
+  }
+
+  // 从曲库移除：本地列表 + 后端索引一起摘掉，重开程序也不会回来
+  async function dropStaleTrack() {
+    const t = staleTrack
+    setStaleTrack(null)
+    if (!t) return
+    const next = localTracks.filter((x) => x.id !== t.id)
+    setLocalTracks(next)
+    if (!next.length) setLocalInfo('')
+    try { await call('DropLocalTrack', t.id) } catch { /* 后端没摘掉也只是下次重扫时自然消失 */ }
+    setToast('已从曲库移除 · ' + t.name)
+  }
+
+  // 本地曲目没有在线歌词来源：靠歌词插件在后台把同名 .lrc 写到歌旁边。
+  // ①把当前这首排到桥索引最前 ②通知启用插件「又放了一首」③隔几秒重读同名 .lrc
+  const lyricSeq = useRef(0)
+  function kickLocalLyric(t: Track) {
+    const seq = ++lyricSeq.current
+    call('WriteLyricIndex', t.id).catch(() => {})
+    for (const p of plugins) {
+      if (p && p.enabled) pluginPlayed(p.id).catch(() => {})
+    }
+    for (const ms of [3000, 6000, 10000, 15000, 22000, 30000, 45000]) {
+      window.setTimeout(() => {
+        if (lyricSeq.current !== seq) return
+        callResult<LyricLine[]>('Lyric', t.id)
+          .then(({data}) => {
+            const lines = toArr<LyricLine>(data)
+            if (lyricSeq.current === seq && lines.length) setLyric(lines)
+          })
+          .catch(() => {})
+      }, ms)
+    }
   }
 
   async function forgetLocalDir(dir: string) {
@@ -1693,6 +1832,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   <span className="dur">{fmt(t.duration)}</span>
                   <button className="add" onClick={() => enqueue(t)} title="加入待播"><Fi n="plus" size={13} /></button>
                   <button className={'heart' + (lib.some((x) => x.id === t.id) ? ' on' : '')} onClick={() => fav(t)}>♥</button>
+                  <button className="add" title="补歌词（LRCLib）" onClick={() => grabLyric(t)}><Fi n="align-left" size={13} /></button>
+                  <button className="add" title="在文件夹里定位" onClick={() => revealTrack(t)}><Fi n="crosshair" size={13} /></button>
                   {layout === 'desk' && (
                     <button className="addpl" title="加入自建歌单"
                             onClick={(e) => {
@@ -2736,6 +2877,13 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         />
       )}
       {toast && <div className="toast">{toast}</div>}
+      {staleTrack && (
+        <div className="stale-bar">
+          <span className="stale-txt">「{staleTrack.name}」的文件已经不在了，留着它每次点都会报错</span>
+          <button className="ghost-btn danger" onClick={dropStaleTrack}>从曲库移除</button>
+          <button className="ghost-btn" onClick={() => setStaleTrack(null)}>先留着</button>
+        </div>
+      )}
       {signInReq && <SignInModal req={signInReq} onClose={() => setSignInReq(null)} />}
     </div>
   )

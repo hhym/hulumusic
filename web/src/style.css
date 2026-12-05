@@ -811,6 +811,17 @@ html[data-theme='dark'] .plug-kind {
   width:22px;height:22px;display:flex;align-items:center;justify-content:center;
   padding:0;border-radius:6px;flex:0 0 22px;transition:.15s}
 .row .add:hover{color:var(--acc);background:var(--hover)}
+/* 失效曲目提示条（文件被删/改名后点播放会一直报错，给一个移除出口） */
+.stale-bar{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:61;
+  display:flex;align-items:center;gap:10px;max-width:min(720px,92vw);
+  padding:10px 12px 10px 16px;border-radius:12px;font-size:13px;
+  background:rgba(20,22,30,.92);color:#fff;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+:root[data-theme="light"] .stale-bar,:root[data-theme="amber"] .stale-bar{
+  background:rgba(255,255,255,.98);color:#1c2138;box-shadow:0 10px 28px rgba(30,40,70,.2)}
+.stale-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stale-bar .ghost-btn{padding:5px 12px;flex:0 0 auto}
+.ghost-btn.danger{color:var(--heart-on)}
+
 /* 待播清单分组 */
 .q-ops{display:flex;gap:8px;align-items:center}
 .q-ops .ghost-btn{font-size:12px;padding:5px 10px}

@@ -154,8 +154,7 @@ func isTextualType(ct string) bool {
 // PluginPlayURL 把插件拿到的音频地址包装成本地代理地址。
 // 插件管的站点往往要自己的 Referer，所以一并带过去。
 func (a *App) PluginPlayURL(rawURL, referer string) (string, string) {
-	base := a.ensureProxy()
-	if base == "" {
+	if a.ensureProxy() == "" {
 		return "", "本地代理没起来"
 	}
 	u, err := url.Parse(rawURL)
@@ -166,11 +165,11 @@ func (a *App) PluginPlayURL(rawURL, referer string) (string, string) {
 	if u.Scheme != "http" && u.Scheme != "https" && u.Scheme != "file" {
 		return "", "插件返回的地址不合法"
 	}
-	out := base + "?u=" + encodeTarget(rawURL)
+	q := url.Values{"u": {encodeTarget(rawURL)}}
 	if referer != "" {
-		out += "&h=" + encodeTarget(referer)
+		q.Set("h", encodeTarget(referer))
 	}
-	return out, ""
+	return proxyURL("/a", q), ""
 }
 
 // decodeContentEncoding 把 gzip / deflate 包体解成原文；其它编码原样返回。

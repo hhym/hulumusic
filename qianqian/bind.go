@@ -181,6 +181,40 @@ func (x API) ScanLocalMusic(dir any) LocalScan {
 	return x.App.ScanLocalMusic(asStr(dir))
 }
 
+// LocalLibrary 启动时读本地曲库：force=false 走缓存，true 强制重扫。
+func (x API) LocalLibrary(force any) LocalScan {
+	return x.App.LocalLibrary(as[bool](force))
+}
+
+// LocalLibraryHead / LocalPage：本地曲库分页（首屏一页，后台按页补）。
+func (x API) LocalLibraryHead(limit any) LocalScan {
+	return x.App.LocalLibraryHead(as[int](limit))
+}
+
+func (x API) LocalPage(offset any, limit any) LocalScan {
+	return x.App.LocalPage(as[int](offset), as[int](limit))
+}
+
+// RevealTrack 在资源管理器里定位本地歌曲文件（成功回空串，失败回原因）。
+func (x API) RevealTrack(id any) string {
+	return x.App.RevealTrack(asStr(id))
+}
+
+// DropLocalTrack 把文件已经不在的本地曲目从曲库索引里摘掉，返回剩余条数。
+func (x API) DropLocalTrack(id any) int {
+	return x.App.DropLocalTrack(asStr(id))
+}
+
+// FetchLocalLyric 手动补词：直连 LRCLib 给这首本地曲找同步歌词，命中就写同名 .lrc。
+func (x API) FetchLocalLyric(id any) string {
+	return x.App.FetchLocalLyric(asStr(id))
+}
+
+// WriteLyricIndex 把本地曲库写成歌词插件能读的索引（first=正在播的曲目，排最前）。
+func (x API) WriteLyricIndex(first any) int {
+	return x.App.WriteLyricIndex(asStr(first))
+}
+
 func (x API) Plugins() ([]Plugin, error) {
 	v, e := x.App.Plugins()
 	return v, errOf(e)
@@ -370,3 +404,18 @@ func (x API) WinMinimize() { x.App.WinMinimize() }
 func (x API) WinClose() { x.App.WinClose() }
 
 func (x API) Quit() { x.App.Quit() }
+
+// FFmpegInfo 探测 ffmpeg 能力（是否有 libfdk-aac / HE-AAC），转码卡片用它。
+func (x API) FFmpegInfo() FFmpegCapability { return x.App.FFmpegInfo() }
+
+// TranscodeError 某次转码失败的原因，前端红字显示用。
+func (x API) TranscodeError(where any) string { return x.App.TranscodeError(asStr(where)) }
+
+// DownloadFFmpeg 后台下载完整版 ffmpeg 到 <dataDir>/bin/ffmpeg.exe。
+func (x API) DownloadFFmpeg() (string, error) {
+	v := x.App.DownloadFFmpeg()
+	return v, nil
+}
+
+// FFmpegDownloadState 下载进度，设置页轮询用。
+func (x API) FFmpegDownloadState() FFmpegDownload { return x.App.FFmpegDownloadState() }

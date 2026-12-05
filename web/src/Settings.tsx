@@ -57,6 +57,11 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   const [activePlugins, setActivePlugins] = useState<any[]>([])
+  // 转码（FFmpeg）：内置版只能解 AAC/MP3，ALAC/APE/HE-AAC 要靠完整版
+  const [ff, setFF] = useState<any>(null)
+  const [ffBusy, setFFBusy] = useState(false)
+  const [ffDl, setFFDl] = useState<any>(null)
+  const [dlBusy, setDlBusy] = useState(false)
 
   async function reload() {
     setLoading(true)
@@ -70,8 +75,49 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
     }
   }
 
+  async function probeFF() {
+    setFFBusy(true)
+    try {
+      const r = await callM<any>('FFmpegInfo')
+      setFF(r || { found: false, message: '后端未返回结果' })
+    } catch (e: any) {
+      setFF({ found: false, message: String(e?.message || e) })
+    } finally {
+      setFFBusy(false)
+    }
+    try { setFFDl(await callM<any>('FFmpegDownloadState')) } catch { /* 老版本没有这个方法 */ }
+  }
+
+  async function downloadFF() {
+    setDlBusy(true)
+    try {
+      const r = await callM<string>('DownloadFFmpeg')
+      if (typeof r === 'string' && r.trim()) setErr(r)
+    } catch (e: any) {
+      setErr(String(e?.message || e))
+    } finally {
+      setDlBusy(false)
+    }
+  }
+
+  // 下载中每秒轮询一次；完成/失败就停，完成后重新探测能力
+  useEffect(() => {
+    const st = ffDl?.state
+    if (st !== 'downloading' && st !== 'extracting') return
+    const t = window.setInterval(async () => {
+      try {
+        const v = await callM<any>('FFmpegDownloadState')
+        setFFDl(v)
+        if (v?.state === 'done') { setMsg('完整版 ffmpeg 已就绪'); setTimeout(() => setMsg(''), 3000); probeFF() }
+        if (v?.state === 'error') setErr(v?.message || '下载失败')
+      } catch { /* 忽略 */ }
+    }, 1000)
+    return () => window.clearInterval(t)
+  }, [ffDl?.state])
+
   useEffect(() => {
     reload()
+    probeFF()
     callM<any>('Plugins')
       .then((raw: any) => {
         const list = Array.isArray(raw) ? raw : []
@@ -310,6 +356,58 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
             <button className="mini-btn" onClick={openDir}>打开</button>
           </div>
         </div>
+      </section>
+
+      <section className="set-card">
+        <h3>转码（FFmpeg）</h3>
+        <p className="set-hint">浏览器放不了的封装（ALAC / APE / HE-AAC 等）会用 ffmpeg 现转成 mp3 再播。内置版只留了 AAC/MP3 解码，完整版支持更全、音质更好。</p>
+        <div className="set-row">
+          <label>状态</label>
+          <span className="mono">{ffBusy ? '检测中…' : !ff ? '—' : ff.found ? '已找到' : '未找到'}</span>
+        </div>
+        <div className="set-row">
+          <label>libfdk-aac</label>
+          <span className="mono">{!ff || !ff.found ? '—' : ff.libfdkAac ? '已启用（可编 HE-AAC）' : '未启用（退回 -c:a aac）'}</span>
+        </div>
+        <div className="set-row">
+          <label>版本</label>
+          <span className="mono">{ff?.version || '—'}</span>
+        </div>
+        <div className="set-row">
+          <label>路径</label>
+          <span className="mono ellipsis" title={ff?.path || ''}>{ff?.path || '—'}</span>
+        </div>
+        <div className="set-row">
+          <label>　</label>
+          <button className="ghost-btn" onClick={probeFF} disabled={ffBusy}>重新检测</button>
+        </div>
+        <div className="set-row">
+          <label>完整版</label>
+          <span className="mono">
+            {ffDl?.state === 'downloading' || ffDl?.state === 'extracting' ? '下载中…'
+              : ffDl?.state === 'done' ? '已就绪'
+              : '未下载（内置版只支持 AAC/MP3）'}
+          </span>
+        </div>
+        {(ffDl?.state === 'downloading' || ffDl?.state === 'extracting') && (
+          <div className="set-row">
+            <label>进度</label>
+            <span className="mono">
+              {ffDl?.state === 'extracting' ? '正在解压…' : `${ffDl?.percent || 0}% · ${ffDl?.message || ''}`}
+            </span>
+          </div>
+        )}
+        <div className="set-row">
+          <label>　</label>
+          <button className="ghost-btn" onClick={downloadFF}
+                  disabled={dlBusy || ffDl?.state === 'downloading' || ffDl?.state === 'extracting'}>
+            {dlBusy || ffDl?.state === 'downloading' || ffDl?.state === 'extracting' ? '下载中…' : '下载完整版（约 100 MB）'}
+          </button>
+        </div>
+        {(ffDl?.state === 'error' || (ffDl?.state === 'done' && !!ffDl?.message)) && (
+          <div className="set-row"><label>说明</label><span className="mono">{ffDl?.message}</span></div>
+        )}
+        {ff?.message && <div className="set-row"><label>说明</label><span className="mono">{ff.message}</span></div>}
       </section>
 
       <section className="set-card">
