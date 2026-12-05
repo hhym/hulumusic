@@ -35,6 +35,8 @@ func (a *App) ensureProxy() string {
 		port := ln.Addr().(*net.TCPAddr).Port
 		mux := http.NewServeMux()
 		mux.HandleFunc("/a", handleAudioProxy)
+		// 内置黑胶封面池：前端 cover 为空时按曲目 id 挑一张（/cover/vinyl-0N.jpg）
+		mux.HandleFunc("/cover/", handleCover)
 		// 界面也从这个真实 origin 提供。about:blank（NavigateToString）
 		// 的 localStorage 会被 WebView2 拒绝，React 一读就白屏。
 		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

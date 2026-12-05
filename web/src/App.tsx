@@ -18,6 +18,12 @@ import {
 import {mygoAccount, mygoSignIn, mygoSignOut, type MyGoItem} from './mygoRuntime'
 import PluginHome from './PluginHome'
 import {Equalizer, EQ_FREQS, EQ_PRESETS} from './eq'
+// ── 播放层（3.1.3 自 beta152 合并）：音量渐变 / 系统媒体键 / 会话恢复 / 并发限流 / 封面池
+import {fadeTo, stopFade} from './player/fade'
+import {useMediaSession} from './player/mediaSession'
+import {loadSession, saveSession} from './player/session'
+import {withTimeout as withTimeoutSignal, isCancelled} from './player/limit'
+import {withPoolCover, fallbackCover} from './player/coverPool'
 import Visualizer from './Visualizer'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
@@ -162,7 +168,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.1.2'
+const BUILD_TAG = '3.1.3'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -565,6 +571,30 @@ export default function App() {
   // 播放队列（上一首 / 下一首 / 播放列表页都用它）
   const [queue, setQueue] = useState<{list: Track[]; idx: number}>({list: [], idx: 0})
 
+  // 会话恢复：上次的曲目 / 队列 / 进度摆回界面，但不自动取流——点一下播放接着走。
+  // 进度存在 pendingPos 里，等那首歌真的起播时再定位，不然会先播 0 秒再跳。
+  const pendingPos = useRef<{id: string; pos: number} | null>(null)
+  const sessionRef = useRef<{cur: Track | null; queue: {list: Track[]; idx: number}; pos: number}>({cur: null, queue: {list: [], idx: 0}, pos: 0})
+  useEffect(() => {
+    const s = loadSession()
+    if (!s || !s.track || !s.track.id) return
+    const list = (s.queue?.list || []).map((x: any) => withPoolCover(x as Track))
+    if (list.length) setQueue({list, idx: Math.max(0, Math.min(list.length - 1, Number(s.queue.idx) || 0))})
+    setCur(withPoolCover(s.track as any) as Track)
+    setPos(Number(s.pos) || 0)
+    pendingPos.current = {id: s.track.id, pos: Number(s.pos) || 0}
+  }, [])
+  useEffect(() => { sessionRef.current = {cur, queue, pos} })
+  useEffect(() => {
+    // 5 秒落一次盘；用 ref 取最新值，别让 pos 每帧变化把定时器重建掉
+    const id = window.setInterval(() => {
+      const v = sessionRef.current
+      if (!v.cur) return
+      saveSession({track: v.cur as any, queue: {list: v.queue.list as any, idx: v.queue.idx}, pos: v.pos, at: Date.now()})
+    }, 5000)
+    return () => window.clearInterval(id)
+  }, [])
+
   // 本地乐库
   const [localTracks, setLocalTracks] = useState<Track[]>([])
   const [localDirs, setLocalDirs] = useState<string[]>([])
@@ -751,10 +781,16 @@ export default function App() {
       // 只打当前音源：14 个插件并发搜一轮要等最慢的那个，界面一直「加载中」。
       // 想换源就在左上角下拉里切，插件页也有「设为当前源」。
       const cur: any = act.find((p: any) => p.id === homePluginId) || act[0]
+      // 上一轮还在等就取消它：慢源不该让用户换关键词时干等
+      searchCtl.current?.abort()
+      const ctl = new AbortController()
+      searchCtl.current = ctl
       const rs = [await (async () => {
         try {
-          return { id: cur.id, name: cur.name, items: await pluginSearch(cur.id, q.trim(), 1), err: '' }
+          const items = await withTimeoutSignal(pluginSearch(cur.id, q.trim(), 1), 15000, '插件搜索', ctl.signal)
+          return { id: cur.id, name: cur.name, items, err: '' }
         } catch (e: any) {
+          if (isCancelled(e)) return { id: cur.id, name: cur.name, items: [], err: '' }
           return { id: cur.id, name: cur.name, items: [], err: String(e?.message || e) }
         }
       })()]
@@ -910,13 +946,23 @@ export default function App() {
       }
       setCur(t); setLyric([]); setPos(0); setDur(0)
       const a = audio.current!
+      stopFade(a)
       a.src = url
       a.load()
+      // 起播从 0 音量淡进来，避免切歌时「啪」一下
+      a.volume = 0
       try {
         await a.play()
       } catch (pe: any) {
         throw new Error(await explainPlayFail(url, pe))
       }
+      // 上次中断的位置：同一首歌才接，别的歌照常从头
+      const pend = pendingPos.current
+      if (pend && pend.id === t.id && pend.pos > 1000) {
+        try { a.currentTime = pend.pos / 1000; setPos(pend.pos) } catch { /* 忽略 */ }
+      }
+      pendingPos.current = null
+      fadeTo(a, volume, 200)
       setPlaying(true)
       // 自检：3 秒后已经缓冲好了但时间还在 0，说明这段流浏览器认了却不解码（进度条不动=没声音）
       const selfId = t.id
@@ -953,6 +999,9 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
 
 // <audio> 报「no supported sources」时浏览器只给一句干巴巴的英文，
 // 这里回读一次代理响应头，把真实原因（HTTP 码 / Content-Type / 站点提示）带出来。
+// 当前这次搜索的取消器：换关键词就把上一轮掐掉，慢源不拖住界面
+let searchCtl: {current: AbortController | null} = {current: null}
+
 async function explainPlayFail(url: string, e: any): Promise<string> {
   const name = String(e?.name || '')
   const base = String(e?.message || e || '播放失败')
@@ -973,13 +1022,20 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
   function toggle() {
     const a = audio.current
     if (!a || !cur) return
+    // 会话恢复回来的曲目只有界面、没有 src：第一次点播放要重新取流
+    if (!a.src) { play(cur); return }
     if (a.paused) {
       // play() 是 Promise，被拒时以前完全没人管，表现就是「点了没反应、也没声音」
-      a.play().then(() => setPlaying(true)).catch((e: any) => {
+      a.volume = 0
+      a.play().then(() => { setPlaying(true); fadeTo(a, volume, 160) }).catch((e: any) => {
         setPlaying(false)
         setErr('播放没起来：' + String(e?.message || e || '未知原因'))
       })
-    } else { a.pause(); setPlaying(false) }
+    } else {
+      // 暂停前先淡到 0，硬切会有爆音
+      fadeTo(a, 0, 140, () => { try { a.pause() } catch { /* 忽略 */ } })
+      setPlaying(false)
+    }
   }
 
   // 迷你播放器：窗口缩成一条并置顶（Go 端改尺寸），关掉时还原
@@ -997,9 +1053,13 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
   }
 
   // 队列切歌：shuffle 随机，否则首尾循环
+  // 系统媒体键 / 任务栏播放信息（WebView2 认 navigator.mediaSession）
+  useMediaSession({audio, cur, playing, onToggle: toggle, onStep: step, onSeek: (ms) => setPos(ms)})
+
   function step(delta: number) {
     const q = queue
     if (!q.list.length || busy) return
+    stopFade(audio.current)
     let i = q.idx + delta
     if (shuffle && q.list.length > 1) {
       i = Math.floor(Math.random() * q.list.length)
@@ -1084,7 +1144,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           {sel ? '✓' : ''}
         </button>
         <button className="idx" onClick={() => playAt(i)}>{on && playing ? <Fi n="pause" size={12} /> : <Fi n="play" size={12} />}</button>
-        <div className="cover" style={t.cover ? {backgroundImage: `url(${t.cover})`} : undefined} />
+        <div className="cover" style={{backgroundImage: `url(${withPoolCover(t).cover})`}} />
         <div className="info">
           <div className="name">{t.name}</div>
           <div className="ca">{t.artist || '未知艺人'}</div>
@@ -1831,7 +1891,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             <div className="grid">
               {shows.map((s) => (
                 <button key={s.id} className="card show" onClick={() => openShow(s)}>
-                  <div className="show-cover" style={s.cover ? {backgroundImage: `url(${s.cover})`} : undefined} />
+                  <div className="show-cover" style={{backgroundImage: `url(${s.cover || fallbackCover(s.id || s.name || "")})`}} />
                   <div className="show-body">
                     <div className="show-name">{s.name}</div>
                     <div className="show-sub">{s.author}{s.count ? ` · ${s.count} 集` : ''}</div>
@@ -1853,7 +1913,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               {!loading && shown.map((t, i) => (
                 <div key={t.id + i} className={'row' + (cur?.id === t.id ? ' on' : '')}>
                   <button className="idx" onClick={() => play(t)}>{playing && cur?.id === t.id ? <Fi n="pause-solid" size={13} fill sw={0} /> : <Fi n="play-solid" size={13} fill sw={0} />}</button>
-                  <div className="cover" style={t.cover ? {backgroundImage: `url(${t.cover})`} : undefined} />
+                  <div className="cover" style={{backgroundImage: `url(${withPoolCover(t).cover})`}} />
                   <div className="info">
                     <div className="name">{t.name}</div>
                     <div className="ca">{t.artist}</div>
@@ -1902,7 +1962,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               )}
               {canReorder && !selMode && <span className="dgrip" aria-hidden="true">⠿</span>}
               <button className="idx" onClick={() => play(t)}>{playing && cur?.id === t.id ? <Fi n="pause-solid" size={13} fill sw={0} /> : <Fi n="play-solid" size={13} fill sw={0} />}</button>
-              <div className="cover" style={t.cover ? {backgroundImage: `url(${t.cover})`} : undefined} />
+              <div className="cover" style={{backgroundImage: `url(${withPoolCover(t).cover})`}} />
               <div className="info">
                 <div className="name">{t.name}</div>
                 <div className="ca">{t.artist || '未知艺人'}</div>
@@ -2006,7 +2066,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
 
             <div className="dn-cards">
               <div className="dn-card on" title={cur ? cur.name : '未在播放'}
-                   style={cur?.cover ? {backgroundImage: `url("${cur.cover}")`} : undefined}>
+                   style={cur ? {backgroundImage: `url("${withPoolCover(cur).cover}")`} : undefined}>
                 {!cur?.cover && <span>♪</span>}
               </div>
               <button className="dn-card add" onClick={() => setTab('search')} title="去搜索加歌">
@@ -2081,7 +2141,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 {albums.map((a) => (
                   <button key={a.key} className={tab === 'library' && !plSel && libAlbum === a.key ? 'on' : ''}
                           onClick={() => openLib(a.key)} title={a.name}>
-                    <span className="dn-pl-cover" style={a.cover ? {backgroundImage: `url("${a.cover}")`} : undefined}>
+                    <span className="dn-pl-cover" style={{backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`}}>
                       {a.cover ? '' : '♪'}
                     </span>
                     <span className="dn-pl-name">{a.name}</span>
@@ -2199,7 +2259,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 <div className={'dnp-cover' + (cur ? ' can-open' : '')}
                      onClick={() => { if (cur) setNpOpen(true) }}
                      title={cur ? '打开正在播放 (点击封面)' : ''}
-                     style={cur?.cover ? {backgroundImage: `url("${cur.cover}")`} : undefined}>
+                     style={cur ? {backgroundImage: `url("${withPoolCover(cur).cover}")`} : undefined}>
                   {cur?.cover ? '' : <Fi n="music" size={18} />}
                 </div>
                 <div className="dnp-meta">

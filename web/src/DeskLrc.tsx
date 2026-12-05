@@ -6,11 +6,15 @@
    透明是窗口级的（WindowOptions.Transparent），所以页面底色必须全透明，
    不留一点 rgba，否则桌面上会出现一块灰。拖动用 CSS --app-region: drag。 */
 
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
+import {splitLrc} from './player/lrcsplit'
 
 export default function DeskLrc() {
   const [line, setLine] = useState('')
   const [title, setTitle] = useState('')
+  // 一句话超过窗口宽度就切成两行再各自缩，好过整行缩到看不清
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const [lines, setLines] = useState<string[]>([''])
 
   useEffect(() => {
     // 透明底：html / body 都要清，少一个就会看到窗口底色
@@ -27,10 +31,20 @@ export default function DeskLrc() {
     }
   }, [])
 
+  useEffect(() => {
+    const el = boxRef.current
+    const w = el ? el.clientWidth : 0
+    const fs = line.length > 24 ? 24 : 30
+    setLines(splitLrc(line || '♪ 未在播放', fs, Math.max(0, w - 36), 2))
+  }, [line])
+
   return (
-    <div className="dl-root">
+    <div className="dl-root" ref={boxRef}>
       {title && <div className="dl-title">{title}</div>}
-      <div className={line ? 'dl-line' : 'dl-line dim'}>{line || '♪ 未在播放'}</div>
+      {lines.map((l, i) => (
+        <div key={i} className={line ? 'dl-line' : 'dl-line dim'}
+             style={lines.length > 1 ? {fontSize: 22, lineHeight: '28px'} : undefined}>{l}</div>
+      ))}
     </div>
   )
 }

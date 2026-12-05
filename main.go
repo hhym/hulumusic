@@ -200,6 +200,15 @@ func runApp() {
 			return
 		}
 		a.AttachWindow(win)
+		// 回到上次的窗口大小 / 位置（按显示器分开记，拔了外接屏也不会跑到屏幕外）
+		if st, ok := qianqian.LoadWinState(); ok {
+			win.SetSize(st.W, st.H)
+			win.SetPosition(st.X, st.Y)
+			if st.Max {
+				win.Maximize()
+			}
+			bootLog("恢复窗口状态 %dx%d @ %d,%d max=%v", st.W, st.H, st.X, st.Y, st.Max)
+		}
 		// 右键菜单换成中文：WebView2 自带的是英文（Back/Refresh/Save as…）。
 		installChineseContextMenu(win)
 		// 窗口/任务栏图标：千千静听橙圈图标，透明圆边。
@@ -211,7 +220,11 @@ func runApp() {
 		// 云听目录预热：电台页第一次打开要有央广台，别让它等接口
 		go qianqian.WarmCloudCatalog()
 
-		win.OnClose(func(e *mygo.CloseEvent) { bootLog("窗口收到关闭请求") })
+		win.OnClose(func(e *mygo.CloseEvent) {
+			// 关窗前记下几何：迷你模式量出来的小条由 SaveWinState 自己挡掉
+			qianqian.SaveWinState(win, win.IsMaximized())
+			bootLog("窗口收到关闭请求，已记录窗口状态")
+		})
 		win.OnClosed(func() { bootLog("窗口已关闭") })
 
 		// 拖放装插件：把 .zip（或插件文件夹）直接拖进窗口就装好，不经过系统

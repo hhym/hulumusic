@@ -13773,6 +13773,206 @@ class Equalizer {
     this.widen = null;
   }
 }
+const timers = /* @__PURE__ */ new WeakMap();
+function stopFade(a) {
+  if (!a)
+    return;
+  const id2 = timers.get(a);
+  if (id2 !== void 0) {
+    try {
+      window.clearInterval(id2);
+    } catch {
+    }
+    timers.delete(a);
+  }
+}
+function fadeTo(a, to, ms = 160, done) {
+  stopFade(a);
+  const from = a.volume;
+  const target = Math.min(1, Math.max(0, to));
+  const steps = Math.max(1, Math.round(ms / 16));
+  let i = 0;
+  const id2 = window.setInterval(() => {
+    i += 1;
+    const k2 = i / steps;
+    try {
+      a.volume = from + (target - from) * k2;
+    } catch {
+    }
+    if (i >= steps) {
+      stopFade(a);
+      try {
+        a.volume = target;
+      } catch {
+      }
+      if (done)
+        done();
+    }
+  }, 16);
+  timers.set(a, id2);
+}
+function useMediaSession({ audio, cur, playing, onToggle, onStep, onSeek }) {
+  const fns = react.exports.useRef({ onToggle, onStep, onSeek });
+  react.exports.useEffect(() => {
+    fns.current = { onToggle, onStep, onSeek };
+  });
+  react.exports.useEffect(() => {
+    const ms = navigator.mediaSession;
+    if (!ms)
+      return;
+    if (!cur) {
+      try {
+        ms.metadata = null;
+      } catch {
+      }
+      return;
+    }
+    try {
+      const MM = window.MediaMetadata;
+      if (MM) {
+        ms.metadata = new MM({
+          title: cur.name || "\u5343\u5343\u9759\u542C",
+          artist: cur.artist || "",
+          album: cur.album || ""
+        });
+      }
+    } catch {
+    }
+    try {
+      ms.playbackState = playing ? "playing" : "paused";
+    } catch {
+    }
+  }, [cur, playing]);
+  react.exports.useEffect(() => {
+    const ms = navigator.mediaSession;
+    if (!ms || typeof ms.setActionHandler !== "function")
+      return;
+    const on = (k2, fn) => {
+      try {
+        ms.setActionHandler(k2, fn);
+      } catch {
+      }
+    };
+    on("play", () => fns.current.onToggle());
+    on("pause", () => {
+      const a = audio.current;
+      if (a && !a.paused)
+        fns.current.onToggle();
+    });
+    on("previoustrack", () => fns.current.onStep(-1));
+    on("nexttrack", () => fns.current.onStep(1));
+    on("seekto", (d) => {
+      var _a, _b;
+      const a = audio.current;
+      if (a && d && typeof d.seekTime === "number") {
+        a.currentTime = d.seekTime;
+        (_b = (_a = fns.current).onSeek) == null ? void 0 : _b.call(_a, d.seekTime * 1e3);
+      }
+    });
+    on("seekforward", () => {
+      const a = audio.current;
+      if (a)
+        a.currentTime = Math.min(a.duration || 0, a.currentTime + 10);
+    });
+    on("seekbackward", () => {
+      const a = audio.current;
+      if (a)
+        a.currentTime = Math.max(0, a.currentTime - 10);
+    });
+    return () => {
+      for (const k2 of ["play", "pause", "previoustrack", "nexttrack", "seekto", "seekforward", "seekbackward"]) {
+        try {
+          ms.setActionHandler(k2, null);
+        } catch {
+        }
+      }
+    };
+  }, [audio]);
+}
+const SESSION_KEY = "qqjt-session";
+const SESSION_TTL = 7 * 864e5;
+function loadSession() {
+  var _a, _b;
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw)
+      return null;
+    const v2 = JSON.parse(raw);
+    if (!((_a = v2 == null ? void 0 : v2.track) == null ? void 0 : _a.id) || !Array.isArray((_b = v2 == null ? void 0 : v2.queue) == null ? void 0 : _b.list))
+      return null;
+    if (Date.now() - Number(v2.at || 0) > SESSION_TTL)
+      return null;
+    return v2;
+  } catch {
+    return null;
+  }
+}
+function saveSession(v2) {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(v2));
+  } catch {
+  }
+}
+class CancelledError extends Error {
+  cancelled = true;
+  constructor(label = "") {
+    super(label ? `\u5DF2\u53D6\u6D88\uFF08${label}\uFF09` : "\u5DF2\u53D6\u6D88");
+    this.name = "CancelledError";
+  }
+}
+function isCancelled(e) {
+  return !!(e == null ? void 0 : e.cancelled);
+}
+function withTimeout(p2, ms, label = "", signal) {
+  if (signal == null ? void 0 : signal.aborted)
+    return Promise.reject(new CancelledError(label));
+  if (!(ms > 0) && !signal)
+    return p2;
+  let timer = 0;
+  let onAbort = null;
+  const guard = new Promise((_, reject) => {
+    if (ms > 0) {
+      timer = setTimeout(() => reject(new Error(label ? `\u8D85\u65F6\uFF08${label}\uFF09` : "\u8D85\u65F6")), ms);
+    }
+    if (signal) {
+      onAbort = () => reject(new CancelledError(label));
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+  });
+  return Promise.race([p2, guard]).finally(() => {
+    if (timer)
+      clearTimeout(timer);
+    if (signal && onAbort)
+      signal.removeEventListener("abort", onAbort);
+  });
+}
+const COVER_POOL_SIZE = 11;
+const POOL_KEY = "hulu-pool";
+let poolEnabled = true;
+try {
+  poolEnabled = localStorage.getItem(POOL_KEY) !== "0";
+} catch {
+}
+function fnv1a(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+function poolCover(seed) {
+  const idx = fnv1a(seed || "") % COVER_POOL_SIZE + 1;
+  return `/cover/vinyl-${String(idx).padStart(2, "0")}.jpg`;
+}
+function fallbackCover(seed) {
+  return poolEnabled ? poolCover(seed) : "";
+}
+function withPoolCover(t2) {
+  if (!t2 || t2.cover || !poolEnabled)
+    return t2;
+  return { ...t2, cover: poolCover(t2.id || `${t2.name || ""}|${t2.artist || ""}`) };
+}
 function cvar(el2, name, fb2) {
   const v2 = getComputedStyle(el2).getPropertyValue(name).trim();
   return v2 || fb2;
@@ -14275,7 +14475,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.1.2";
+const BUILD_TAG = "3.1.3";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -14728,6 +14928,57 @@ function App() {
     list: [],
     idx: 0
   });
+  const pendingPos = react.exports.useRef(null);
+  const sessionRef = react.exports.useRef({
+    cur: null,
+    queue: {
+      list: [],
+      idx: 0
+    },
+    pos: 0
+  });
+  react.exports.useEffect(() => {
+    var _a2;
+    const s = loadSession();
+    if (!s || !s.track || !s.track.id)
+      return;
+    const list2 = (((_a2 = s.queue) == null ? void 0 : _a2.list) || []).map((x2) => withPoolCover(x2));
+    if (list2.length)
+      setQueue({
+        list: list2,
+        idx: Math.max(0, Math.min(list2.length - 1, Number(s.queue.idx) || 0))
+      });
+    setCur(withPoolCover(s.track));
+    setPos(Number(s.pos) || 0);
+    pendingPos.current = {
+      id: s.track.id,
+      pos: Number(s.pos) || 0
+    };
+  }, []);
+  react.exports.useEffect(() => {
+    sessionRef.current = {
+      cur,
+      queue,
+      pos
+    };
+  });
+  react.exports.useEffect(() => {
+    const id2 = window.setInterval(() => {
+      const v2 = sessionRef.current;
+      if (!v2.cur)
+        return;
+      saveSession({
+        track: v2.cur,
+        queue: {
+          list: v2.queue.list,
+          idx: v2.queue.idx
+        },
+        pos: v2.pos,
+        at: Date.now()
+      });
+    }, 5e3);
+    return () => window.clearInterval(id2);
+  }, []);
   const [localTracks, setLocalTracks] = react.exports.useState([]);
   const [localDirs, setLocalDirs] = react.exports.useState([]);
   const [localBusy, setLocalBusy] = react.exports.useState(false);
@@ -14886,7 +15137,7 @@ function App() {
     }
   }
   async function doSearch() {
-    var _a2;
+    var _a2, _b2;
     if (!q2.trim() || loading)
       return;
     setLoading(true);
@@ -14903,15 +15154,26 @@ function App() {
         return;
       }
       const cur2 = act.find((p2) => p2.id === homePluginId) || act[0];
+      (_a2 = searchCtl.current) == null ? void 0 : _a2.abort();
+      const ctl = new AbortController();
+      searchCtl.current = ctl;
       const rs = [await (async () => {
         try {
+          const items = await withTimeout(pluginSearch(cur2.id, q2.trim(), 1), 15e3, "\u63D2\u4EF6\u641C\u7D22", ctl.signal);
           return {
             id: cur2.id,
             name: cur2.name,
-            items: await pluginSearch(cur2.id, q2.trim(), 1),
+            items,
             err: ""
           };
         } catch (e) {
+          if (isCancelled(e))
+            return {
+              id: cur2.id,
+              name: cur2.name,
+              items: [],
+              err: ""
+            };
           return {
             id: cur2.id,
             name: cur2.name,
@@ -14947,7 +15209,7 @@ function App() {
         }
       }
       setList(flat);
-      setMeta(flat.length + " \u9996 \xB7 " + (((_a2 = rs[0]) == null ? void 0 : _a2.name) || "\u5F53\u524D\u97F3\u6E90") + " \xB7 " + (Date.now() - t0) + " ms");
+      setMeta(flat.length + " \u9996 \xB7 " + (((_b2 = rs[0]) == null ? void 0 : _b2.name) || "\u5F53\u524D\u97F3\u6E90") + " \xB7 " + (Date.now() - t0) + " ms");
       setNeedLogin(logins);
       if (errs.length)
         setErr(errs.join(" / "));
@@ -15091,9 +15353,9 @@ function App() {
         if (!ref)
           throw new Error("\u63D2\u4EF6\u66F2\u76EE\u4FE1\u606F\u635F\u574F\uFF0C\u91CD\u65B0\u641C\u4E00\u6B21");
         setErr("\u6B63\u5728\u51C6\u5907\u97F3\u9891\uFF1A\u8FD9\u7C7B\u6E90\u8981\u7528\u5185\u7F6E ffmpeg \u8F6C\u7801\uFF0C\u957F\u97F3\u9891\u53EF\u80FD\u8981\u51E0\u5341\u79D2");
-        const src = await withTimeout(pluginMediaSource(ref.pluginId, ref.item), 45e3, "\u63D2\u4EF6\u53D6\u6D41");
+        const src = await withTimeout$1(pluginMediaSource(ref.pluginId, ref.item), 45e3, "\u63D2\u4EF6\u53D6\u6D41");
         setErr("");
-        const proxied = await withTimeout(call("PluginPlayURL", src.url, src.referer || ""), 8e3, "\u6253\u5F00\u672C\u5730\u4EE3\u7406");
+        const proxied = await withTimeout$1(call("PluginPlayURL", src.url, src.referer || ""), 8e3, "\u6253\u5F00\u672C\u5730\u4EE3\u7406");
         url = typeof proxied === "string" && /^(http|blob|data):/.test(proxied) ? proxied : "";
         if (!url)
           throw new Error(typeof proxied === "string" && proxied.trim() ? proxied : "\u63D2\u4EF6\u53D6\u6D41\u5931\u8D25");
@@ -15110,13 +15372,25 @@ function App() {
       setPos(0);
       setDur(0);
       const a = audio.current;
+      stopFade(a);
       a.src = url;
       a.load();
+      a.volume = 0;
       try {
         await a.play();
       } catch (pe2) {
         throw new Error(await explainPlayFail(url, pe2));
       }
+      const pend = pendingPos.current;
+      if (pend && pend.id === t2.id && pend.pos > 1e3) {
+        try {
+          a.currentTime = pend.pos / 1e3;
+          setPos(pend.pos);
+        } catch {
+        }
+      }
+      pendingPos.current = null;
+      fadeTo(a, volume, 200);
       setPlaying(true);
       const selfId = t2.id;
       window.setTimeout(() => {
@@ -15146,7 +15420,7 @@ function App() {
       setBusy(false);
     }
   }
-  function withTimeout(p2, ms, label) {
+  function withTimeout$1(p2, ms, label) {
     return new Promise((resolve, reject) => {
       const t2 = window.setTimeout(() => reject(new Error(label + "\u8D85\u65F6\uFF08" + Math.round(ms / 1e3) + " \u79D2\uFF09")), ms);
       p2.then((v2) => {
@@ -15158,6 +15432,9 @@ function App() {
       });
     });
   }
+  let searchCtl = {
+    current: null
+  };
   async function explainPlayFail(url, e) {
     const name = String((e == null ? void 0 : e.name) || "");
     const base = String((e == null ? void 0 : e.message) || e || "\u64AD\u653E\u5931\u8D25");
@@ -15184,13 +15461,26 @@ function App() {
     const a = audio.current;
     if (!a || !cur)
       return;
+    if (!a.src) {
+      play(cur);
+      return;
+    }
     if (a.paused) {
-      a.play().then(() => setPlaying(true)).catch((e) => {
+      a.volume = 0;
+      a.play().then(() => {
+        setPlaying(true);
+        fadeTo(a, volume, 160);
+      }).catch((e) => {
         setPlaying(false);
         setErr("\u64AD\u653E\u6CA1\u8D77\u6765\uFF1A" + String((e == null ? void 0 : e.message) || e || "\u672A\u77E5\u539F\u56E0"));
       });
     } else {
-      a.pause();
+      fadeTo(a, 0, 140, () => {
+        try {
+          a.pause();
+        } catch {
+        }
+      });
       setPlaying(false);
     }
   }
@@ -15206,10 +15496,19 @@ function App() {
     } catch {
     }
   }
+  useMediaSession({
+    audio,
+    cur,
+    playing,
+    onToggle: toggle,
+    onStep: step,
+    onSeek: (ms) => setPos(ms)
+  });
   function step(delta) {
     const q22 = queue;
     if (!q22.list.length || busy)
       return;
+    stopFade(audio.current);
     let i = q22.idx + delta;
     if (shuffle && q22.list.length > 1) {
       i = Math.floor(Math.random() * q22.list.length);
@@ -15332,9 +15631,9 @@ function App() {
         })
       }), /* @__PURE__ */ jsx("div", {
         className: "cover",
-        style: t2.cover ? {
-          backgroundImage: `url(${t2.cover})`
-        } : void 0
+        style: {
+          backgroundImage: `url(${withPoolCover(t2).cover})`
+        }
       }), /* @__PURE__ */ jsxs("div", {
         className: "info",
         children: [/* @__PURE__ */ jsx("div", {
@@ -16359,9 +16658,9 @@ function App() {
           onClick: () => openShow(s),
           children: [/* @__PURE__ */ jsx("div", {
             className: "show-cover",
-            style: s.cover ? {
-              backgroundImage: `url(${s.cover})`
-            } : void 0
+            style: {
+              backgroundImage: `url(${s.cover || fallbackCover(s.id || s.name || "")})`
+            }
           }), /* @__PURE__ */ jsxs("div", {
             className: "show-body",
             children: [/* @__PURE__ */ jsx("div", {
@@ -16402,9 +16701,9 @@ function App() {
             })
           }), /* @__PURE__ */ jsx("div", {
             className: "cover",
-            style: t2.cover ? {
-              backgroundImage: `url(${t2.cover})`
-            } : void 0
+            style: {
+              backgroundImage: `url(${withPoolCover(t2).cover})`
+            }
           }), /* @__PURE__ */ jsxs("div", {
             className: "info",
             children: [/* @__PURE__ */ jsx("div", {
@@ -16503,9 +16802,9 @@ function App() {
           })
         }), /* @__PURE__ */ jsx("div", {
           className: "cover",
-          style: t2.cover ? {
-            backgroundImage: `url(${t2.cover})`
-          } : void 0
+          style: {
+            backgroundImage: `url(${withPoolCover(t2).cover})`
+          }
         }), /* @__PURE__ */ jsxs("div", {
           className: "info",
           children: [/* @__PURE__ */ jsx("div", {
@@ -16691,8 +16990,8 @@ function App() {
           children: [/* @__PURE__ */ jsx("div", {
             className: "dn-card on",
             title: cur ? cur.name : "\u672A\u5728\u64AD\u653E",
-            style: (cur == null ? void 0 : cur.cover) ? {
-              backgroundImage: `url("${cur.cover}")`
+            style: cur ? {
+              backgroundImage: `url("${withPoolCover(cur).cover}")`
             } : void 0,
             children: !(cur == null ? void 0 : cur.cover) && /* @__PURE__ */ jsx("span", {
               children: "\u266A"
@@ -16898,9 +17197,9 @@ function App() {
               title: a.name,
               children: [/* @__PURE__ */ jsx("span", {
                 className: "dn-pl-cover",
-                style: a.cover ? {
-                  backgroundImage: `url("${a.cover}")`
-                } : void 0,
+                style: {
+                  backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`
+                },
                 children: a.cover ? "" : "\u266A"
               }), /* @__PURE__ */ jsx("span", {
                 className: "dn-pl-name",
@@ -17145,8 +17444,8 @@ function App() {
                   setNpOpen(true);
               },
               title: cur ? "\u6253\u5F00\u6B63\u5728\u64AD\u653E (\u70B9\u51FB\u5C01\u9762)" : "",
-              style: (cur == null ? void 0 : cur.cover) ? {
-                backgroundImage: `url("${cur.cover}")`
+              style: cur ? {
+                backgroundImage: `url("${withPoolCover(cur).cover}")`
               } : void 0,
               children: (cur == null ? void 0 : cur.cover) ? "" : /* @__PURE__ */ jsx(Fi, {
                 n: "music",
@@ -18158,9 +18457,61 @@ function App() {
     })]
   });
 }
+const CJK = /[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef\u3000-\u303f]/;
+function estWidth(s, fs) {
+  let w2 = 0;
+  for (const ch2 of s)
+    w2 += CJK.test(ch2) ? fs : fs * 0.56;
+  return w2;
+}
+const SEP = /[\s,，、。;；:：!！?？~～/|·—\-_]/;
+const isWordChunk = (c) => !!c && !CJK.test(c) && !/\s/.test(c);
+function splitLrc(s, fs, boxW, maxLines = 2) {
+  const t2 = (s || "").replace(/\s+/g, " ").trim();
+  if (!t2)
+    return [""];
+  if (boxW <= 0 || maxLines < 2 || estWidth(t2, fs) <= boxW)
+    return [t2];
+  const need = Math.min(maxLines, Math.max(2, Math.ceil(estWidth(t2, fs) / boxW)));
+  const out = [];
+  let rest = t2;
+  const per = Math.ceil(t2.length / need);
+  for (let i = 0; i < need - 1 && rest.length > 1; i++) {
+    const mid = Math.min(per, rest.length - 1);
+    let cut = -1;
+    let bestD = Infinity;
+    const span = Math.max(2, Math.floor(rest.length * 0.3));
+    for (let j = Math.max(1, mid - span); j <= Math.min(rest.length - 1, mid + span); j++) {
+      if (SEP.test(rest[j - 1])) {
+        const d = Math.abs(j - mid);
+        if (d < bestD) {
+          bestD = d;
+          cut = j;
+        }
+      }
+    }
+    if (cut < 0) {
+      cut = mid;
+      let k2 = cut;
+      while (k2 > 1 && isWordChunk(rest[k2 - 1]) && isWordChunk(rest[k2]))
+        k2--;
+      if (k2 > 1 && k2 < cut)
+        cut = k2;
+    }
+    const head = rest.slice(0, cut).trim();
+    if (head)
+      out.push(head);
+    rest = rest.slice(cut).trim();
+  }
+  if (rest)
+    out.push(rest);
+  return out.filter((x2) => x2.length > 0);
+}
 function DeskLrc() {
   const [line, setLine] = react.exports.useState("");
   const [title, setTitle] = react.exports.useState("");
+  const boxRef = react.exports.useRef(null);
+  const [lines, setLines] = react.exports.useState([""]);
   react.exports.useEffect(() => {
     var _a;
     for (const el2 of [document.documentElement, document.body]) {
@@ -18174,15 +18525,26 @@ function DeskLrc() {
       setTitle(String(t2 || ""));
     };
   }, []);
+  react.exports.useEffect(() => {
+    const el2 = boxRef.current;
+    const w2 = el2 ? el2.clientWidth : 0;
+    const fs = line.length > 24 ? 24 : 30;
+    setLines(splitLrc(line || "\u266A \u672A\u5728\u64AD\u653E", fs, Math.max(0, w2 - 36), 2));
+  }, [line]);
   return /* @__PURE__ */ jsxs("div", {
     className: "dl-root",
+    ref: boxRef,
     children: [title && /* @__PURE__ */ jsx("div", {
       className: "dl-title",
       children: title
-    }), /* @__PURE__ */ jsx("div", {
+    }), lines.map((l2, i) => /* @__PURE__ */ jsx("div", {
       className: line ? "dl-line" : "dl-line dim",
-      children: line || "\u266A \u672A\u5728\u64AD\u653E"
-    })]
+      style: lines.length > 1 ? {
+        fontSize: 22,
+        lineHeight: "28px"
+      } : void 0,
+      children: l2
+    }, i))]
   });
 }
 class Boundary extends React.Component {
