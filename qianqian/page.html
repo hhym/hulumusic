@@ -9480,6 +9480,33 @@ async function mygoStationTracks(id2, sid) {
   }
   return { name, tracks };
 }
+async function mygoUserPlaylists(id2) {
+  const mod = await loadMyGoPlugin(id2);
+  if (typeof mod.playlists !== "function")
+    return [];
+  let raw;
+  try {
+    raw = await mod.playlists();
+  } catch {
+    return [];
+  }
+  const arr = Array.isArray(raw) ? raw : Array.isArray(raw == null ? void 0 : raw.playlists) ? raw.playlists : [];
+  const out = [];
+  const seen2 = /* @__PURE__ */ new Set();
+  for (const x2 of arr) {
+    const pid = String((x2 == null ? void 0 : x2.id) ?? "");
+    if (!pid || seen2.has(pid))
+      continue;
+    seen2.add(pid);
+    out.push({
+      id: pid,
+      name: String((x2 == null ? void 0 : x2.name) ?? (x2 == null ? void 0 : x2.title) ?? "\u6B4C\u5355"),
+      cover: fixArtwork((x2 == null ? void 0 : x2.imageUrl) ?? (x2 == null ? void 0 : x2.image) ?? (x2 == null ? void 0 : x2.cover) ?? (x2 == null ? void 0 : x2.artwork) ?? ""),
+      count: Number((x2 == null ? void 0 : x2.trackCount) ?? (x2 == null ? void 0 : x2.count) ?? (Array.isArray(x2 == null ? void 0 : x2.tracks) ? x2.tracks.length : 0)) || 0
+    });
+  }
+  return out;
+}
 async function mygoPlaylistTracks(id2, pid) {
   if (isStationId(pid))
     return mygoStationTracks(id2, pid);
@@ -14875,7 +14902,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.2.7";
+const BUILD_TAG = "3.2.9";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -16947,6 +16974,64 @@ function App() {
     }
     return out;
   }, [curPlugin, srcLocal]);
+  const [plgPls, setPlgPls] = react.exports.useState([]);
+  const [plgPlsBusy, setPlgPlsBusy] = react.exports.useState(false);
+  const [plgPlsErr, setPlgPlsErr] = react.exports.useState("");
+  async function loadPlgPls() {
+    if (srcLocal || !homePluginId) {
+      setPlgPls([]);
+      return;
+    }
+    setPlgPlsBusy(true);
+    setPlgPlsErr("");
+    try {
+      const list2 = await mygoUserPlaylists(homePluginId);
+      setPlgPls(list2);
+      if (!list2.length)
+        setPlgPlsErr("\u8FD9\u4E2A\u6E90\u7684\u63D2\u4EF6\u6CA1\u6709\u6B4C\u5355\u63A5\u53E3\uFF08playlists()\uFF09\uFF0C\u6216\u8FD8\u6CA1\u767B\u5F55\u4F1A\u5458");
+    } catch (e) {
+      setPlgPls([]);
+      setPlgPlsErr(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setPlgPlsBusy(false);
+    }
+  }
+  react.exports.useEffect(() => {
+    void loadPlgPls();
+  }, [homePluginId, srcLocal]);
+  async function openPlgPlaylist(id2, name) {
+    if (!homePluginId) {
+      setErr("\u8FD8\u6CA1\u88C5\u97F3\u6E90\u63D2\u4EF6");
+      return;
+    }
+    setErr("");
+    setLoading(true);
+    try {
+      const r2 = await mygoPlaylistTracks(homePluginId, id2);
+      const lt = r2.tracks.map((it) => ({
+        id: encodePluginTrack(homePluginId, it),
+        name: it.title || "\u672A\u547D\u540D",
+        artist: it.artist || "",
+        album: it.album || "",
+        cover: it.artwork || "",
+        duration: Number(it.duration) || 0,
+        source: "plugin",
+        plug: r2.name || name
+      }));
+      if (!lt.length)
+        throw new Error("\u8FD9\u5F20\u6B4C\u5355\u662F\u7A7A\u7684");
+      setQueue({
+        list: lt,
+        idx: 0
+      });
+      await play(lt[0], true);
+      setTab("queue");
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setLoading(false);
+    }
+  }
   react.exports.useEffect(() => {
     setPlPage("");
   }, [homePid]);
@@ -18160,9 +18245,51 @@ function App() {
               })]
             })]
           })]
-        }), srcLocal && /* @__PURE__ */ jsxs("div", {
+        }), /* @__PURE__ */ jsxs("div", {
           className: "dn-scroll",
-          children: [/* @__PURE__ */ jsxs("div", {
+          children: [!srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+            children: [/* @__PURE__ */ jsxs("div", {
+              className: "dn-grp",
+              children: [/* @__PURE__ */ jsx("span", {
+                children: "\u7CBE\u9009\u6B4C\u5355"
+              }), /* @__PURE__ */ jsx("button", {
+                onClick: () => void loadPlgPls(),
+                title: "\u91CD\u65B0\u8BFB\u53D6\u63D2\u4EF6\u7684\u6B4C\u5355",
+                children: plgPlsBusy ? "\u2026" : "\u21BB"
+              })]
+            }), plgPls.map((p2) => /* @__PURE__ */ jsxs("button", {
+              className: "dn-pl",
+              title: p2.name,
+              onClick: () => void openPlgPlaylist(p2.id, p2.name),
+              children: [/* @__PURE__ */ jsx("span", {
+                className: "dn-pl-cover",
+                style: p2.cover ? {
+                  backgroundImage: `url("${p2.cover}")`
+                } : void 0,
+                children: p2.cover ? "" : "\u266A"
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-pl-name",
+                children: p2.name
+              }), !!p2.count && /* @__PURE__ */ jsx("em", {
+                children: p2.count
+              })]
+            }, "pg-" + p2.id)), !plgPls.length && /* @__PURE__ */ jsx("p", {
+              className: "dn-empty",
+              children: plgPlsBusy ? "\u6B63\u5728\u8BFB\u63D2\u4EF6\u7684\u6B4C\u5355\u2026" : plgPlsErr || "\u8FD9\u4E2A\u6E90\u8FD8\u6CA1\u7ED9\u51FA\u6B4C\u5355"
+            }), /* @__PURE__ */ jsxs("div", {
+              className: "dn-grp",
+              children: [/* @__PURE__ */ jsx("span", {
+                children: "\u6211\u7684\u6B4C\u5355"
+              }), /* @__PURE__ */ jsx("button", {
+                onClick: () => {
+                  setPlNew(true);
+                  setPlName("");
+                },
+                title: "\u65B0\u5EFA\u6B4C\u5355",
+                children: "\uFF0B"
+              })]
+            })]
+          }), srcLocal && /* @__PURE__ */ jsxs("div", {
             className: "dn-grp",
             children: [/* @__PURE__ */ jsx("span", {
               children: "\u6211\u7684\u6B4C\u5355"

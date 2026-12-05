@@ -16,7 +16,7 @@ import {
   pluginPlayed,
   pluginSearch,
 } from './pluginRuntime'
-import {mygoAccount, mygoSignIn, mygoSignOut, mygoStations, mygoStationTracks, type MyGoItem} from './mygoRuntime'
+import {mygoAccount, mygoSignIn, mygoSignOut, mygoStations, mygoStationTracks, mygoUserPlaylists, mygoPlaylistTracks, type MyGoItem} from './mygoRuntime'
 import PluginHome from './PluginHome'
 import {Equalizer, EQ_FREQS, EQ_PRESETS} from './eq'
 // ── 播放层（3.1.3 自 beta152 合并）：音量渐变 / 系统媒体键 / 会话恢复 / 并发限流 / 封面池
@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.7'
+const BUILD_TAG = '3.2.9'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -1898,6 +1898,47 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return out
   }, [curPlugin, srcLocal])
 
+  // 精选歌单：插件会员自己的歌单 / 收藏歌单（插件导出 playlists() 才有）
+  const [plgPls, setPlgPls] = useState<{id: string; name: string; cover: string; count: number}[]>([])
+  const [plgPlsBusy, setPlgPlsBusy] = useState(false)
+  const [plgPlsErr, setPlgPlsErr] = useState('')
+  async function loadPlgPls() {
+    if (srcLocal || !homePluginId) { setPlgPls([]); return }
+    setPlgPlsBusy(true); setPlgPlsErr('')
+    try {
+      const list = await mygoUserPlaylists(homePluginId)
+      setPlgPls(list)
+      if (!list.length) setPlgPlsErr('这个源的插件没有歌单接口（playlists()），或还没登录会员')
+    } catch (e: any) {
+      setPlgPls([])
+      setPlgPlsErr(String(e?.message || e))
+    } finally { setPlgPlsBusy(false) }
+  }
+  useEffect(() => { void loadPlgPls() }, [homePluginId, srcLocal])
+
+  // 打开一张插件歌单：取曲目 → 起播 → 进试听列表
+  async function openPlgPlaylist(id: string, name: string) {
+    if (!homePluginId) { setErr('还没装音源插件'); return }
+    setErr(''); setLoading(true)
+    try {
+      const r = await mygoPlaylistTracks(homePluginId, id)
+      const lt: Track[] = r.tracks.map((it) => ({
+        id: encodePluginTrack(homePluginId, it as any),
+        name: it.title || '未命名',
+        artist: it.artist || '',
+        album: it.album || '',
+        cover: it.artwork || '',
+        duration: Number(it.duration) || 0,
+        source: 'plugin',
+        plug: r.name || name,
+      }))
+      if (!lt.length) throw new Error('这张歌单是空的')
+      setQueue({list: lt, idx: 0})
+      await play(lt[0], true)
+      setTab('queue')
+    } catch (e: any) { setErr(String(e?.message || e)) } finally { setLoading(false) }
+  }
+
   // 插件页切源就回到首页，别把上一家的 page 带过去
   useEffect(() => { setPlPage('') }, [homePid])
 
@@ -2582,12 +2623,38 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               )}
             </nav>
 
-            {srcLocal && (
             <div className="dn-scroll">
-              <div className="dn-grp">
+              {/* 插件源的精选歌单：读插件会员自己的歌单 / 收藏歌单 */}
+              {!srcLocal && (
+                <>
+                  <div className="dn-grp">
+                    <span>精选歌单</span>
+                    <button onClick={() => void loadPlgPls()} title="重新读取插件的歌单">{plgPlsBusy ? '…' : '↻'}</button>
+                  </div>
+                  {plgPls.map((p) => (
+                    <button key={'pg-' + p.id} className="dn-pl" title={p.name}
+                            onClick={() => void openPlgPlaylist(p.id, p.name)}>
+                      <span className="dn-pl-cover" style={p.cover ? {backgroundImage: `url("${p.cover}")`} : undefined}>
+                        {p.cover ? '' : '♪'}
+                      </span>
+                      <span className="dn-pl-name">{p.name}</span>
+                      {!!p.count && <em>{p.count}</em>}
+                    </button>
+                  ))}
+                  {!plgPls.length && (
+                    <p className="dn-empty">{plgPlsBusy ? '正在读插件的歌单…' : (plgPlsErr || '这个源还没给出歌单')}</p>
+                  )}
+                  <div className="dn-grp"><span>我的歌单</span>
+                    <button onClick={() => { setPlNew(true); setPlName('') }} title="新建歌单">＋</button>
+                  </div>
+                </>
+              )}
+              {srcLocal && (
+                <div className="dn-grp">
                 <span>我的歌单</span>
                 <button onClick={() => { setPlNew(true); setPlName('') }} title="新建歌单">＋</button>
-              </div>
+                </div>
+              )}
               {plNew && (
                 <div className="dn-newpl">
                   <input autoFocus value={plName} placeholder="歌单名字"
@@ -2657,7 +2724,6 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               </div>
             </div>
 
-            )}
             <div className="dn-foot">
               <button title="电台" onClick={() => setTab('radio')}><Fi n="radio" size={14} /></button>
               <button title="听书" onClick={() => setTab('podcast')}><Fi n="book-open" size={14} /></button>

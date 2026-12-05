@@ -1291,6 +1291,31 @@ export async function mygoStationTracks(id: string, sid: string): Promise<{name:
   return {name, tracks}
 }
 
+/* 插件里的「我的歌单」：MyGo 没有强制接口，但不少插件自己导出了 playlists()
+   （4c44 / 部分 QQ 类源：返回已收藏的歌单卡片）。没有这个导出就返回空，
+   界面上会提示这家源没交歌单，而不是报错。 */
+export async function mygoUserPlaylists(id: string): Promise<{id: string; name: string; cover: string; count: number}[]> {
+  const mod = await loadMyGoPlugin(id)
+  if (typeof mod.playlists !== 'function') return []
+  let raw: any
+  try { raw = await mod.playlists() } catch { return [] }
+  const arr: any[] = Array.isArray(raw) ? raw : Array.isArray(raw?.playlists) ? raw.playlists : []
+  const out: {id: string; name: string; cover: string; count: number}[] = []
+  const seen = new Set<string>()
+  for (const x of arr) {
+    const pid = String(x?.id ?? '')
+    if (!pid || seen.has(pid)) continue
+    seen.add(pid)
+    out.push({
+      id: pid,
+      name: String(x?.name ?? x?.title ?? '歌单'),
+      cover: fixArtwork(x?.imageUrl ?? x?.image ?? x?.cover ?? x?.artwork ?? ''),
+      count: Number(x?.trackCount ?? x?.count ?? (Array.isArray(x?.tracks) ? x.tracks.length : 0)) || 0,
+    })
+  }
+  return out
+}
+
 export async function mygoPlaylistTracks(id: string, pid: string): Promise<{name: string; tracks: MyGoItem[]}> {
   if (isStationId(pid)) return mygoStationTracks(id, pid)
   const mod = await loadMyGoPlugin(id)
