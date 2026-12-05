@@ -17,7 +17,7 @@ import (
 //go:embed assets/*.ico
 var iconFS embed.FS
 
-// IconIDs 可选的图标：classic 是 exe 自带（千千静听新图标），其余都是 assets 里的 .ico
+// IconIDs 可选的图标：classic 是 exe 自带（葫芦音乐图标），其余都是 assets 里的 .ico
 var IconIDs = []string{
 	"classic", "neon", "sunset",
 	"retro-brown", "retro-brass", "retro-wine",

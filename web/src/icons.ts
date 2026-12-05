@@ -1,5 +1,5 @@
 /* 应用图标（设置页「图标」那两排）。
-   classic = 千千静听新图标（也是 exe 自带），neon / sunset 是早期两套，
+   classic = 葫芦音乐图标（也是 exe 自带），neon / sunset 是早期两套，
    其余 11 套跟配色主题一一对应，id 直接用主题 key。
    窗口 / 任务栏图标由 Go 的 SetAppIcon 走 Win32 WM_SETICON 换，
    这里只管界面里显示哪张图。 */

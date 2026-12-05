@@ -29,7 +29,7 @@ export function useMediaSession({audio, cur, playing, onToggle, onStep, onSeek}:
       const MM = (window as any).MediaMetadata
       if (MM) {
         ms.metadata = new MM({
-          title: cur.name || '千千静听',
+          title: cur.name || '葫芦音乐',
           artist: cur.artist || '',
           album: cur.album || '',
         })

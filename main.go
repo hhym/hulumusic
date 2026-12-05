@@ -1,4 +1,4 @@
-// 千千静听 · 独立版入口。
+// 葫芦音乐 · 独立版入口。
 //
 // 这里不再有 mygo-music：没有它的原生窗口、原生菜单、原生插件页和音乐库。
 // 整个程序只有两样东西 —— mygo 这个窗口/WebView 框架，和 qianqian 这个自包含的
@@ -128,7 +128,7 @@ func main() {
 	defer func() {
 		if r := recover(); r != nil {
 			bootLog("!!! main panic: %v\n%s", r, debug.Stack())
-			showMessage("千千静听 · 启动异常", fmt.Sprint(r), true)
+			showMessage("葫芦音乐 · 启动异常", fmt.Sprint(r), true)
 		}
 	}()
 	runApp()
@@ -139,7 +139,7 @@ func runApp() {
 	bootLog("=== 启动，数据目录 %s", dir)
 	if !mygo.App.RequestSingleInstanceLock() {
 		bootLog("已有实例在运行，本次退出")
-		showMessage("千千静听", "程序已经在运行了，请先在任务栏/托盘里找到已打开的窗口。\n如果找不到，请在任务管理器里结束「千千静听.exe」后重试。", false)
+		showMessage("葫芦音乐", "程序已经在运行了，请先在任务栏/托盘里找到已打开的窗口。\n如果找不到，请在任务管理器里结束「葫芦音乐.exe」后重试。", false)
 		os.Exit(0)
 	}
 	bootLog("单实例锁已拿到")
@@ -165,7 +165,7 @@ func runApp() {
 		// WebView2 缺失时 NewWindow 会直接 panic，先探一下，给一句人话。
 		if !mygo.WebViewAvailable() {
 			bootLog("WebView2 运行时不可用")
-			showMessage("千千静听 · 缺少 WebView2 运行时",
+			showMessage("葫芦音乐 · 缺少 WebView2 运行时",
 				"这台电脑上找不到 Microsoft Edge WebView2 运行时，界面无法创建。\n\n"+
 					"请安装「Microsoft Edge WebView2 Runtime」（Evergreen 版）后重新打开程序：\n"+
 					"https://developer.microsoft.com/microsoft-edge/webview2/\n\n"+
@@ -173,7 +173,7 @@ func runApp() {
 			return
 		}
 		opts := mygo.WindowOptions{
-			Title:     "千千静听",
+			Title:     "葫芦音乐",
 			Width:     1190,
 			Height:    780,
 			MinWidth:  460,
@@ -193,7 +193,7 @@ func runApp() {
 		win, err := safeNewWindow(opts)
 		if err != nil {
 			bootLog("建窗失败: %v", err)
-			showMessage("千千静听 · 窗口创建失败",
+			showMessage("葫芦音乐 · 窗口创建失败",
 				"创建窗口时出错了：\n\n"+err.Error()+"\n\n"+
 					"常见原因是 WebView2 运行时缺失或损坏，装一个 Evergreen 版 WebView2 再试。\n"+
 					"日志：%USERPROFILE%\\.hulu-music\\qqjt-boot.log", true)
@@ -211,7 +211,7 @@ func runApp() {
 		}
 		// 右键菜单换成中文：WebView2 自带的是英文（Back/Refresh/Save as…）。
 		installChineseContextMenu(win)
-		// 窗口/任务栏图标：千千静听橙圈图标，透明圆边。
+		// 窗口/任务栏图标：葫芦音乐图标，透明圆边。
 		if err := win.SetIcon(qianqian.IconPNG()); err != nil {
 			bootLog("设置图标失败: %v", err)
 		}
@@ -248,7 +248,7 @@ func runApp() {
 			}
 		})
 
-		// 页面 <title> 是「千千静听 · Wails 桌面版」，会盖掉窗口标题，拦下来。
+		// 页面 <title> 是「葫芦音乐 · Wails 桌面版」，会盖掉窗口标题，拦下来。
 		if p := win.Page(); p != nil {
 			p.OnPageTitleUpdated(func(e *mygo.TitleEvent) { e.PreventDefault() })
 		}
@@ -281,7 +281,7 @@ func runApp() {
 	bootLog("进入 App.Run()")
 	if err := mygo.App.Run(); err != nil {
 		bootLog("Run 退出: %v", err)
-		showMessage("千千静听 · 事件循环启动失败", fmt.Sprint(err), true)
+		showMessage("葫芦音乐 · 事件循环启动失败", fmt.Sprint(err), true)
 		log.Fatal(err)
 	}
 	bootLog("Run 正常返回（事件循环结束）")

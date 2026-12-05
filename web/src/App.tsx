@@ -168,7 +168,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.1.3'
+const BUILD_TAG = '3.1.4'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2005,7 +2005,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         <>
           {/* 拖动条只放标题：--app-region 是继承属性，按钮要是落在 drag 容器里，
               点击会被 mygo 当成拖窗口，click 事件就丢了 —— 所以按钮单独一层。 */}
-          <div className="mygo-dragbar"><span className="mygo-bar-title">千千静听</span></div>
+          <div className="mygo-dragbar"><span className="mygo-bar-title">葫芦音乐</span></div>
           <div className="mygo-winctl">
             <button className="mygo-win-btn" title="最小化" style={{'--app-region': 'no-drag'} as any}
                     onClick={minimizeApp}><Fi n="minus" size={12} /></button>
@@ -2036,7 +2036,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 ) : (
                   <>
                     <img className="dn-ava" src={appIconSrc} alt="" />
-                    <div className="dnp-id"><b>千千静听</b><span className="dnp-sub">未装音源</span></div>
+                    <div className="dnp-id"><b>葫芦音乐</b><span className="dnp-sub">未装音源</span></div>
                   </>
                 )}
                 <Fi n="chevron-down" size={12} />
@@ -2197,7 +2197,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   </div>
                   <div className="dpl-info">
                     <h2>{curPl ? curPl.name : (libAlbum || '我的收藏')}</h2>
-                    <p>{curPl ? `自建歌单 · 共 ${libView.length} 首` : `千千静听 · 本地收藏 · 共 ${libView.length} 首`}</p>
+                    <p>{curPl ? `自建歌单 · 共 ${libView.length} 首` : `葫芦音乐 · 本地收藏 · 共 ${libView.length} 首`}</p>
                     <div className="dpl-btns">
                       <button className="dpl-main" disabled={!libView.length} onClick={() => play(libView[0])}>播放全部</button>
                       {!!curPl && (
@@ -2353,7 +2353,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         <section className="sk-panel sk-win">
           <div className="sk-title">
             <img src={appIconSrc} alt="" />
-            <span className="t">千千静听</span>
+            <span className="t">葫芦音乐</span>
             <span className="sk-time" style={{ marginLeft: 'auto' }}>{isLive ? 'LIVE' : fmt(pos)}</span>
             <button className="sk-wb" title="切换到桌面界面（左侧竖排导航 + 底部播放条）"
                     onClick={() => switchLayout('desk')}><Fi n="layout" size={11} /></button>
