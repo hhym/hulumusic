@@ -2944,3 +2944,6 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 .loc-card em{font-style:normal;font-size:11px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dnp-menu .dnp-badge.loc{background:linear-gradient(135deg,#3ec27a,#1f9d5b);color:#fff;font-size:11px;font-weight:600}
 .dnp-menu .dnp-sep{height:1px;margin:4px 6px;background:var(--line,rgba(0,0,0,.07))}
+
+/* 播放条右侧的「歌词界面」按钮：用音符 emoji 代替原来的 T 字图标 */
+.dpb-lrcbtn span{font-size:14px;line-height:1}
