@@ -14875,7 +14875,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.2.8";
+const BUILD_TAG = "3.2.7";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -15103,26 +15103,6 @@ function App() {
   }
   const [lib, setLib] = react.exports.useState([]);
   const [stations, setStations] = react.exports.useState([]);
-  const [hist, setHist] = react.exports.useState(() => {
-    try {
-      const a = JSON.parse(localStorage.getItem("qqjt-history") || "[]");
-      return Array.isArray(a) ? a : [];
-    } catch {
-      return [];
-    }
-  });
-  function pushHistory(t2) {
-    if (!t2 || t2.source === "radio")
-      return;
-    setHist((prev) => {
-      const next = [t2, ...prev.filter((x2) => x2.id !== t2.id)].slice(0, 500);
-      try {
-        localStorage.setItem("qqjt-history", JSON.stringify(next));
-      } catch {
-      }
-      return next;
-    });
-  }
   const [plPage, setPlPage] = react.exports.useState("");
   const [plStations, setPlStations] = react.exports.useState([]);
   const [plStationBusy, setPlStationBusy] = react.exports.useState(false);
@@ -15880,7 +15860,6 @@ function App() {
     }
     setBusy(true);
     setErr("");
-    pushHistory(t2);
     const watchdog = window.setTimeout(() => {
       setBusy(false);
       setErr("\u53D6\u6D41\u8D85\u8FC7 60 \u79D2\u6CA1\u56DE\uFF0C\u5DF2\u590D\u4F4D\u3002\u518D\u70B9\u4E00\u6B21\uFF1B\u8981\u662F\u8FD9\u4E2A\u6E90\u4E00\u76F4\u8FD9\u6837\uFF0C\u6362\u9996\u6B4C\u6216\u6362\u4E2A\u97F3\u6E90\u8BD5\u8BD5");
@@ -16968,79 +16947,6 @@ function App() {
     }
     return out;
   }, [curPlugin, srcLocal]);
-  const [plgPls, setPlgPls] = react.exports.useState([]);
-  react.exports.useEffect(() => {
-    var _a2;
-    let alive = true;
-    if (srcLocal || !homePluginId) {
-      setPlgPls([]);
-      return;
-    }
-    const navPage = ((_a2 = plNav.find((n2) => /playlist/i.test(n2.page))) == null ? void 0 : _a2.page) || "";
-    if (!navPage) {
-      setPlgPls([]);
-      return;
-    }
-    (async () => {
-      try {
-        const v2 = await mygoBrowseView(homePluginId, navPage);
-        const out = [];
-        const seen2 = /* @__PURE__ */ new Set();
-        for (const sec of v2.sections)
-          for (const c of sec.cards) {
-            if (c.kind !== "playlist" || !c.id || seen2.has(c.id))
-              continue;
-            seen2.add(c.id);
-            out.push({
-              id: c.id,
-              name: c.name || "\u6B4C\u5355",
-              sub: c.sub || ""
-            });
-          }
-        if (alive)
-          setPlgPls(out.slice(0, 60));
-      } catch {
-        if (alive)
-          setPlgPls([]);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [homePluginId, srcLocal, plNav]);
-  async function openPlgPlaylist(id2, name) {
-    if (!homePluginId) {
-      setErr("\u8FD8\u6CA1\u88C5\u97F3\u6E90\u63D2\u4EF6");
-      return;
-    }
-    setErr("");
-    setLoading(true);
-    try {
-      const r2 = await mygoPlaylistTracks(homePluginId, id2);
-      const lt = r2.tracks.map((it) => ({
-        id: encodePluginTrack(homePluginId, it),
-        name: it.title || "\u672A\u547D\u540D",
-        artist: it.artist || "",
-        album: it.album || "",
-        cover: it.artwork || "",
-        duration: Number(it.duration) || 0,
-        source: "plugin",
-        plug: name
-      }));
-      if (!lt.length)
-        throw new Error("\u8FD9\u5F20\u6B4C\u5355\u662F\u7A7A\u7684");
-      setQueue({
-        list: lt,
-        idx: 0
-      });
-      await play(lt[0], true);
-      setTab("queue");
-    } catch (e) {
-      setErr(String((e == null ? void 0 : e.message) || e));
-    } finally {
-      setLoading(false);
-    }
-  }
   react.exports.useEffect(() => {
     setPlPage("");
   }, [homePid]);
@@ -17219,9 +17125,9 @@ function App() {
       children: [/* @__PURE__ */ jsxs("div", {
         children: [/* @__PURE__ */ jsx("h1", {
           className: "page-h1 ph-" + tab,
-          children: tab === "home" ? "\u9996\u9875" : tab === "library" ? "\u6211\u7684\u6536\u85CF" : tab === "radio" ? "\u7535\u53F0" : tab === "podcast" ? "\u542C\u4E66" : tab === "local" ? srcLocal ? localSub === "radio" ? "\u672C\u5730\u97F3\u4E50 \xB7 \u7535\u53F0" : "\u672C\u5730\u97F3\u4E50" : "\u4E50\u5E93" : tab === "queue" ? "\u8BD5\u542C\u5217\u8868" : tab === "recent" ? "\u6700\u8FD1\u64AD\u653E" : tab === "plugins" ? "\u63D2\u4EF6" : tab === "settings" ? "\u8BBE\u7F6E" : tab === "lyric" ? "\u6B4C\u8BCD" : "\u641C\u7D22\u7ED3\u679C"
+          children: tab === "home" ? "\u9996\u9875" : tab === "library" ? "\u6211\u7684\u6536\u85CF" : tab === "radio" ? "\u7535\u53F0" : tab === "podcast" ? "\u542C\u4E66" : tab === "local" ? srcLocal ? localSub === "radio" ? "\u672C\u5730\u97F3\u4E50 \xB7 \u7535\u53F0" : "\u672C\u5730\u97F3\u4E50" : "\u4E50\u5E93" : tab === "queue" ? "\u64AD\u5355" : tab === "plugins" ? "\u63D2\u4EF6" : tab === "settings" ? "\u8BBE\u7F6E" : tab === "lyric" ? "\u6B4C\u8BCD" : "\u641C\u7D22\u7ED3\u679C"
         }), /* @__PURE__ */ jsx("p", {
-          children: meta || (tab === "home" ? "\u5F53\u524D\u63D2\u4EF6\u7684\u9996\u9875\uFF0C\u70B9\u5361\u7247\u76F4\u63A5\u64AD" : tab === "radio" ? srcLocal ? "\u4E91\u7AEF\u53F0\u8868\uFF0C\u70B9\u53F0\u5373\u542C" : "\u5F53\u524D\u63D2\u4EF6\u7684\u7535\u53F0\uFF0C\u70B9\u53F0\u5373\u542C" : tab === "podcast" ? "\u641C\u6709\u58F0\u4E66\u3001\u64AD\u5BA2\u8282\u76EE" : tab === "local" ? localInfo || "\u9009\u4E00\u4E2A\u97F3\u4E50\u6587\u4EF6\u5939\uFF0C\u626B\u51FA\u6765\u7684\u6B4C\u76F4\u63A5\u64AD\uFF08\u540C\u540D .lrc \u4F1A\u5F53\u6B4C\u8BCD\uFF09" : tab === "queue" ? "\u6B63\u5728\u653E\u7684 + \u63A5\u4E0B\u6765\u8981\u653E\u7684\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u8DF3\u8FC7\u53BB" : tab === "recent" ? "\u8FD9\u53F0\u673A\u5668\u4E0A\u653E\u8FC7\u7684\u6B4C\uFF0C\u6700\u65B0\u7684\u6392\u6700\u524D" : tab === "plugins" ? "\u5BFC\u5165 MyGo / MusicFree \u63D2\u4EF6\uFF0C\u6269\u5C55\u97F3\u6E90" : tab === "settings" ? "\u504F\u597D\u8BBE\u7F6E\uFF0C\u6539\u5B8C\u8BB0\u5F97\u70B9\u4FDD\u5B58" : tab === "lyric" ? "\u8DDF\u7740\u5531\uFF0C\u53EF\u5207\u5361\u62C9OK \u5927\u884C / \u6574\u6BB5\u6EDA\u52A8" : "\u8F93\u5165\u5173\u952E\u8BCD\u5F00\u59CB\u641C\u7D22")
+          children: meta || (tab === "home" ? "\u5F53\u524D\u63D2\u4EF6\u7684\u9996\u9875\uFF0C\u70B9\u5361\u7247\u76F4\u63A5\u64AD" : tab === "radio" ? srcLocal ? "\u4E91\u7AEF\u53F0\u8868\uFF0C\u70B9\u53F0\u5373\u542C" : "\u5F53\u524D\u63D2\u4EF6\u7684\u7535\u53F0\uFF0C\u70B9\u53F0\u5373\u542C" : tab === "podcast" ? "\u641C\u6709\u58F0\u4E66\u3001\u64AD\u5BA2\u8282\u76EE" : tab === "local" ? localInfo || "\u9009\u4E00\u4E2A\u97F3\u4E50\u6587\u4EF6\u5939\uFF0C\u626B\u51FA\u6765\u7684\u6B4C\u76F4\u63A5\u64AD\uFF08\u540C\u540D .lrc \u4F1A\u5F53\u6B4C\u8BCD\uFF09" : tab === "queue" ? "\u6B63\u5728\u653E\u7684 + \u63A5\u4E0B\u6765\u8981\u653E\u7684\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u8DF3\u8FC7\u53BB" : tab === "plugins" ? "\u5BFC\u5165 MyGo / MusicFree \u63D2\u4EF6\uFF0C\u6269\u5C55\u97F3\u6E90" : tab === "settings" ? "\u504F\u597D\u8BBE\u7F6E\uFF0C\u6539\u5B8C\u8BB0\u5F97\u70B9\u4FDD\u5B58" : tab === "lyric" ? "\u8DDF\u7740\u5531\uFF0C\u53EF\u5207\u5361\u62C9OK \u5927\u884C / \u6574\u6BB5\u6EDA\u52A8" : "\u8F93\u5165\u5173\u952E\u8BCD\u5F00\u59CB\u641C\u7D22")
         })]
       }), err && /* @__PURE__ */ jsx("div", {
         className: "err",
@@ -17354,83 +17260,6 @@ function App() {
           children: busy ? "\u53D6\u6D41\u4E2D\u2026" : isLive ? "\u7535\u53F0\u6CA1\u6709\u6B4C\u8BCD" : cur ? "\u8FD9\u9996\u6B4C\u8FD8\u6CA1\u6709\u6B4C\u8BCD\uFF08\u540C\u540D .lrc \u4F1A\u81EA\u52A8\u8BFB\u53D6\uFF09" : "\u9009\u4E00\u9996\u6B4C\u5F00\u59CB"
         })
       })]
-    }) : tab === "recent" ? /* @__PURE__ */ jsx("div", {
-      className: "local-page",
-      children: hist.length ? /* @__PURE__ */ jsxs("div", {
-        className: "list",
-        children: [/* @__PURE__ */ jsxs("div", {
-          className: "thead",
-          children: [/* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsxs("div", {
-            className: "tinfo",
-            children: [/* @__PURE__ */ jsx("span", {
-              children: "\u6807\u9898"
-            }), /* @__PURE__ */ jsx("span", {
-              children: "\u827A\u4EBA"
-            }), /* @__PURE__ */ jsx("span", {
-              children: "\u4E13\u8F91"
-            })]
-          }), /* @__PURE__ */ jsx("span", {
-            children: "\u6765\u6E90"
-          }), /* @__PURE__ */ jsx("span", {
-            children: "\u65F6\u957F"
-          }), /* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsx("span", {})]
-        }), hist.map((t2, i) => /* @__PURE__ */ jsxs("div", {
-          className: "row" + ((cur == null ? void 0 : cur.id) === t2.id ? " on" : ""),
-          children: [/* @__PURE__ */ jsx("button", {
-            className: "idx",
-            onClick: () => play(t2),
-            children: playing && (cur == null ? void 0 : cur.id) === t2.id ? /* @__PURE__ */ jsx(Fi, {
-              n: "pause-solid",
-              size: 13,
-              fill: true,
-              sw: 0
-            }) : /* @__PURE__ */ jsx(Fi, {
-              n: "play-solid",
-              size: 13,
-              fill: true,
-              sw: 0
-            })
-          }), /* @__PURE__ */ jsx("div", {
-            className: "cover",
-            style: t2.cover ? {
-              backgroundImage: `url("${t2.cover}")`
-            } : void 0
-          }), /* @__PURE__ */ jsxs("div", {
-            className: "info",
-            children: [/* @__PURE__ */ jsx("div", {
-              className: "name",
-              children: t2.name
-            }), /* @__PURE__ */ jsx("div", {
-              className: "ca",
-              children: t2.artist || "\u672A\u77E5\u827A\u4EBA"
-            }), /* @__PURE__ */ jsx("div", {
-              className: "cb",
-              children: t2.album || ""
-            })]
-          }), /* @__PURE__ */ jsx("span", {
-            className: "tag",
-            children: t2.source === "local" ? "\u672C\u5730" : t2.plug || "\u63D2\u4EF6"
-          }), /* @__PURE__ */ jsx("span", {
-            className: "dur",
-            children: fmt(t2.duration)
-          }), /* @__PURE__ */ jsx("button", {
-            className: "add",
-            onClick: () => enqueue(t2),
-            title: "\u52A0\u5165\u8BD5\u542C\u5217\u8868",
-            children: /* @__PURE__ */ jsx(Fi, {
-              n: "plus",
-              size: 13
-            })
-          }), /* @__PURE__ */ jsx("button", {
-            className: "heart" + (lib.some((x2) => x2.id === t2.id) ? " on" : ""),
-            onClick: () => fav(t2),
-            children: "\u2665"
-          })]
-        }, t2.id + i))]
-      }) : /* @__PURE__ */ jsx("div", {
-        className: "empty",
-        children: "\u8FD8\u6CA1\u653E\u8FC7\u6B4C\u3002\u968F\u4FBF\u70B9\u4E00\u9996\uFF0C\u8FD9\u91CC\u5C31\u4F1A\u8BB0\u4E0B\u6765\uFF08\u4E0D\u8054\u7F51\uFF0C\u53EA\u5B58\u5728\u672C\u673A\uFF09\u3002"
-      })
     }) : tab === "local" ? /* @__PURE__ */ jsxs("div", {
       className: "local-page",
       children: [/* @__PURE__ */ jsxs("div", {
@@ -18236,115 +18065,102 @@ function App() {
               className: "dn-lab",
               children: plugTr(n2.title)
             })]
-          }, "pv-" + n2.page)), /* @__PURE__ */ jsxs("button", {
-            className: tab === "library" && !plSel && !libAlbum || srcLocal && tab === "local" && localSub === "liked" ? "on" : "",
-            onClick: () => {
-              if (srcLocal) {
-                setLocalFilter(null);
-                setLocalSub("liked");
-                setTab("local");
-              } else
-                openLib("");
-            },
-            children: [/* @__PURE__ */ jsx("span", {
-              className: "dn-ico",
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "heart",
-                size: 14
-              })
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-lab",
-              children: "\u559C\u6B22"
-            }), /* @__PURE__ */ jsx("em", {
-              children: srcLocal ? localFav.length : lib.length
-            })]
-          }), /* @__PURE__ */ jsxs("button", {
-            className: tab === "recent" ? "on" : "",
-            onClick: () => setTab("recent"),
-            children: [/* @__PURE__ */ jsx("span", {
-              className: "dn-ico",
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "rotate-ccw",
-                size: 14
-              })
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-lab",
-              children: "\u6700\u8FD1\u64AD\u653E"
-            }), /* @__PURE__ */ jsx("em", {
-              children: hist.length
-            })]
-          }), /* @__PURE__ */ jsxs("button", {
-            className: tab === "local" ? "on" : "",
-            onClick: openLocal,
-            children: [/* @__PURE__ */ jsx("span", {
-              className: "dn-ico",
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "folder",
-                size: 14
-              })
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-lab",
-              children: srcLocal ? "\u4E50\u5E93" : "\u672C\u5730\u548C\u4E0B\u8F7D"
-            }), /* @__PURE__ */ jsx("em", {
-              children: localTracks.length
-            })]
-          }), /* @__PURE__ */ jsxs("button", {
-            className: tab === "queue" ? "on" : "",
-            onClick: () => setTab("queue"),
-            children: [/* @__PURE__ */ jsx("span", {
-              className: "dn-ico",
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "list",
-                size: 14
-              })
-            }), /* @__PURE__ */ jsx("span", {
-              className: "dn-lab",
-              children: srcLocal ? "\u64AD\u5355" : "\u8BD5\u542C\u5217\u8868"
-            }), /* @__PURE__ */ jsx("em", {
-              children: queue.list.length
-            })]
-          }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+          }, "pv-" + n2.page)), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
             children: [/* @__PURE__ */ jsxs("button", {
-              className: tab === "local" && localSub === "albums" ? "on" : "",
-              onClick: () => {
-                setLocalFilter(null);
-                setLocalSub("albums");
-                setTab("local");
-              },
+              className: tab === "queue" ? "on" : "",
+              onClick: () => setTab("queue"),
               children: [/* @__PURE__ */ jsx("span", {
                 className: "dn-ico",
                 children: /* @__PURE__ */ jsx(Fi, {
-                  n: "disc",
+                  n: "list",
                   size: 14
                 })
               }), /* @__PURE__ */ jsx("span", {
                 className: "dn-lab",
-                children: "\u4E13\u8F91"
+                children: "\u64AD\u5355"
               }), /* @__PURE__ */ jsx("em", {
-                children: localGroups.albums.length
+                children: queue.list.length
               })]
             }), /* @__PURE__ */ jsxs("button", {
-              className: tab === "local" && localSub === "artists" ? "on" : "",
-              onClick: () => {
-                setLocalFilter(null);
-                setLocalSub("artists");
-                setTab("local");
-              },
+              className: tab === "local" ? "on" : "",
+              onClick: openLocal,
               children: [/* @__PURE__ */ jsx("span", {
                 className: "dn-ico",
                 children: /* @__PURE__ */ jsx(Fi, {
-                  n: "user",
+                  n: "folder",
                   size: 14
                 })
               }), /* @__PURE__ */ jsx("span", {
                 className: "dn-lab",
-                children: "\u827A\u4EBA"
+                children: "\u4E50\u5E93"
               }), /* @__PURE__ */ jsx("em", {
-                children: localGroups.artists.length
+                children: localTracks.length
+              })]
+            }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
+              children: [/* @__PURE__ */ jsxs("button", {
+                className: tab === "local" && localSub === "albums" ? "on" : "",
+                onClick: () => {
+                  setLocalFilter(null);
+                  setLocalSub("albums");
+                  setTab("local");
+                },
+                children: [/* @__PURE__ */ jsx("span", {
+                  className: "dn-ico",
+                  children: /* @__PURE__ */ jsx(Fi, {
+                    n: "disc",
+                    size: 14
+                  })
+                }), /* @__PURE__ */ jsx("span", {
+                  className: "dn-lab",
+                  children: "\u4E13\u8F91"
+                }), /* @__PURE__ */ jsx("em", {
+                  children: localGroups.albums.length
+                })]
+              }), /* @__PURE__ */ jsxs("button", {
+                className: tab === "local" && localSub === "artists" ? "on" : "",
+                onClick: () => {
+                  setLocalFilter(null);
+                  setLocalSub("artists");
+                  setTab("local");
+                },
+                children: [/* @__PURE__ */ jsx("span", {
+                  className: "dn-ico",
+                  children: /* @__PURE__ */ jsx(Fi, {
+                    n: "user",
+                    size: 14
+                  })
+                }), /* @__PURE__ */ jsx("span", {
+                  className: "dn-lab",
+                  children: "\u827A\u4EBA"
+                }), /* @__PURE__ */ jsx("em", {
+                  children: localGroups.artists.length
+                })]
+              })]
+            }), /* @__PURE__ */ jsxs("button", {
+              className: tab === "library" && !plSel && !libAlbum || tab === "local" && localSub === "liked" ? "on" : "",
+              onClick: () => {
+                if (srcLocal) {
+                  setLocalFilter(null);
+                  setLocalSub("liked");
+                  setTab("local");
+                } else
+                  openLib("");
+              },
+              children: [/* @__PURE__ */ jsx("span", {
+                className: "dn-ico",
+                children: /* @__PURE__ */ jsx(Fi, {
+                  n: "heart",
+                  size: 14
+                })
+              }), /* @__PURE__ */ jsx("span", {
+                className: "dn-lab",
+                children: "\u559C\u6B22"
+              }), /* @__PURE__ */ jsx("em", {
+                children: srcLocal ? localFav.length : lib.length
               })]
             })]
           })]
-        }), /* @__PURE__ */ jsxs("div", {
+        }), srcLocal && /* @__PURE__ */ jsxs("div", {
           className: "dn-scroll",
           children: [/* @__PURE__ */ jsxs("div", {
             className: "dn-grp",
@@ -18447,32 +18263,6 @@ function App() {
           }, p2.id)), !pls.length && /* @__PURE__ */ jsx("p", {
             className: "dn-empty",
             children: "\u70B9\u4E0A\u9762\u7684 \uFF0B \u5EFA\u4E00\u4E2A\u6B4C\u5355\uFF0C\u53F3\u4FA7\u300C\uFF0B\u300D\u628A\u6B4C\u653E\u8FDB\u53BB"
-          }), !srcLocal && /* @__PURE__ */ jsxs(Fragment, {
-            children: [/* @__PURE__ */ jsxs("div", {
-              className: "dn-grp",
-              children: [/* @__PURE__ */ jsx("span", {
-                children: "\u6536\u85CF\u6B4C\u5355"
-              }), /* @__PURE__ */ jsx("em", {
-                className: "dn-grp-n",
-                children: plgPls.length || ""
-              })]
-            }), plgPls.map((p2) => /* @__PURE__ */ jsxs("button", {
-              className: "dn-pl",
-              title: p2.name,
-              onClick: () => void openPlgPlaylist(p2.id, p2.name),
-              children: [/* @__PURE__ */ jsx("span", {
-                className: "dn-pl-cover",
-                children: "\u266A"
-              }), /* @__PURE__ */ jsx("span", {
-                className: "dn-pl-name",
-                children: p2.name
-              }), !!p2.sub && /* @__PURE__ */ jsx("em", {
-                children: p2.sub
-              })]
-            }, "pg-" + p2.id)), !plgPls.length && /* @__PURE__ */ jsx("p", {
-              className: "dn-empty",
-              children: "\u8FD9\u4E2A\u63D2\u4EF6\u6CA1\u4EA4\u51FA\u6B4C\u5355\u5217\u8868"
-            })]
           }), /* @__PURE__ */ jsx("div", {
             className: "dn-grp",
             children: /* @__PURE__ */ jsx("span", {
@@ -21811,7 +21601,6 @@ html[data-theme='dark'] .plug-kind {
 
 .dn-grp{display:flex;align-items:center;gap:6px;padding:11px 10px 6px;color:var(--dim);font-size:11.5px}
 .dn-grp span{flex:1}
-.dn-grp .dn-grp-n{font-style:normal;font-size:10.5px;color:var(--dim);opacity:.75}
 .dn-grp button{width:20px;height:20px;border:0;border-radius:5px;background:transparent;color:var(--dim);
   cursor:pointer;font-size:13px;line-height:1}
 .dn-grp button:hover{background:var(--hover);color:var(--acc2)}
