@@ -9605,6 +9605,13 @@ async function mygoAccount(pluginId) {
     return null;
   }
 }
+async function mygoStations(id2) {
+  const mod = await loadMyGoPlugin(id2);
+  if (typeof mod.stations !== "function")
+    return [];
+  const res = await mod.stations();
+  return Array.isArray(res) ? res : [];
+}
 async function mygoPlayed(id2) {
   const mod = await loadMyGoPlugin(id2);
   if (typeof mod.played !== "function")
@@ -14855,7 +14862,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.2.2";
+const BUILD_TAG = "3.2.3";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -14996,6 +15003,8 @@ function App() {
   }
   const [lib, setLib] = react.exports.useState([]);
   const [stations, setStations] = react.exports.useState([]);
+  const [plStations, setPlStations] = react.exports.useState([]);
+  const [plStationBusy, setPlStationBusy] = react.exports.useState(false);
   const [radioQ, setRadioQ] = react.exports.useState("");
   const [radioRegion, setRadioRegion] = react.exports.useState("");
   const [recInfo, setRecInfo] = react.exports.useState({
@@ -16796,14 +16805,78 @@ function App() {
     }, 1e3);
     return () => clearInterval(t2);
   }, [recInfo.recording]);
+  async function loadPlStations() {
+    if (srcLocal)
+      return;
+    const pid = homePluginId;
+    if (!pid) {
+      setPlStations([]);
+      return;
+    }
+    setPlStationBusy(true);
+    try {
+      const ss = await mygoStations(pid);
+      setPlStations(ss.map((x2) => ({
+        id: String((x2 == null ? void 0 : x2.id) ?? ""),
+        name: String((x2 == null ? void 0 : x2.name) ?? "\u7535\u53F0"),
+        desc: String((x2 == null ? void 0 : x2.desc) ?? "")
+      })).filter((x2) => x2.id));
+    } catch (e) {
+      setPlStations([]);
+      setErr(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setPlStationBusy(false);
+    }
+  }
+  react.exports.useEffect(() => {
+    void loadPlStations();
+  }, [homePluginId, srcLocal]);
+  async function startPlStation(st) {
+    const pid = homePluginId;
+    if (!pid) {
+      setErr("\u8FD8\u6CA1\u88C5\u97F3\u6E90\u63D2\u4EF6");
+      return;
+    }
+    setErr("");
+    setLoading(true);
+    try {
+      const r2 = await mygoStationTracks(pid, st.id);
+      const list2 = r2.tracks.map((it) => ({
+        id: encodePluginTrack(pid, it),
+        name: it.title || "\u672A\u547D\u540D",
+        artist: it.artist || "",
+        album: it.album || "",
+        cover: it.artwork || "",
+        duration: Number(it.duration) || 0,
+        source: "plugin",
+        plug: st.name
+      }));
+      if (!list2.length)
+        throw new Error("\u8FD9\u4E2A\u7535\u53F0\u6CA1\u53D6\u5230\u6B4C\uFF0C\u53EF\u80FD\u8981\u5148\u767B\u5F55\u63D2\u4EF6");
+      setQueue({
+        list: list2,
+        idx: 0
+      });
+      await play(list2[0], true);
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setLoading(false);
+    }
+  }
   const radioRegions = Array.from(new Set(stations.map((s) => s.region || "\u4E2D\u56FD")));
-  const radioList = stations.filter((s) => {
+  const radioList = srcLocal ? stations.filter((s) => {
     if (radioRegion && (s.region || "\u4E2D\u56FD") !== radioRegion)
       return false;
     const q22 = radioQ.trim();
     if (!q22)
       return true;
     return s.name.includes(q22) || s.desc.includes(q22);
+  }) : plStations.filter((s) => {
+    const q22 = radioQ.trim();
+    if (!q22)
+      return true;
+    return s.name.includes(q22) || (s.desc || "").includes(q22);
   });
   const recDur = (n2) => {
     const t2 = n2 || 0;
@@ -16818,7 +16891,7 @@ function App() {
         value: radioQ,
         placeholder: "\u641C\u53F0\u540D / \u8282\u76EE",
         onChange: (e) => setRadioQ(e.target.value)
-      }), /* @__PURE__ */ jsxs("select", {
+      }), srcLocal && /* @__PURE__ */ jsxs("select", {
         className: "rd-region",
         value: radioRegion,
         onChange: (e) => setRadioRegion(e.target.value),
@@ -16829,7 +16902,7 @@ function App() {
           value: r2,
           children: r2
         }, r2))]
-      }), /* @__PURE__ */ jsxs("button", {
+      }), srcLocal && /* @__PURE__ */ jsxs("button", {
         className: "rd-rec" + (recInfo.recording ? " on" : ""),
         onClick: toggleRec,
         title: recInfo.recording ? "\u505C\u6B62\u5F55\u5236\uFF0C\u6587\u4EF6\u5728\u6570\u636E\u76EE\u5F55/\u5F55\u97F3" : "\u628A\u5F53\u524D\u7535\u53F0\u5F55\u6210 .aac",
@@ -16838,9 +16911,14 @@ function App() {
         }), recInfo.recording ? "\u5F55\u5236\u4E2D " + recDur(recInfo.seconds) : "\u5F55\u5236"]
       }), /* @__PURE__ */ jsx("button", {
         className: "rd-refresh",
-        onClick: refreshStations,
-        disabled: stationBusy,
-        children: stationBusy ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u53F0\u8868"
+        onClick: () => {
+          if (srcLocal)
+            void refreshStations();
+          else
+            void loadPlStations();
+        },
+        disabled: srcLocal ? stationBusy : plStationBusy,
+        children: (srcLocal ? stationBusy : plStationBusy) ? "\u5237\u65B0\u4E2D\u2026" : "\u5237\u65B0\u53F0\u8868"
       }), /* @__PURE__ */ jsx("button", {
         className: "rd-refresh",
         title: "\u5728\u8D44\u6E90\u7BA1\u7406\u5668\u91CC\u6253\u5F00\u5F55\u97F3\u76EE\u5F55",
@@ -16848,7 +16926,7 @@ function App() {
         children: "\u5F55\u97F3\u76EE\u5F55"
       }), /* @__PURE__ */ jsxs("span", {
         className: "rd-count",
-        children: [radioList.length, " / ", stations.length, " \u53F0"]
+        children: [radioList.length, " / ", srcLocal ? stations.length : plStations.length, " \u53F0"]
       })]
     }), recInfo.file && !recInfo.recording && /* @__PURE__ */ jsxs("div", {
       className: "rd-tip",
@@ -16857,15 +16935,20 @@ function App() {
       className: "grid",
       children: [radioList.map((s) => /* @__PURE__ */ jsxs("button", {
         className: "station",
-        onClick: () => play({
-          id: s.id,
-          name: s.name,
-          artist: s.desc,
-          album: s.region,
-          cover: s.logo,
-          duration: 0,
-          source: "radio"
-        }),
+        onClick: () => {
+          if (srcLocal)
+            play({
+              id: s.id,
+              name: s.name,
+              artist: s.desc || "",
+              album: s.region || "",
+              cover: s.logo || "",
+              duration: 0,
+              source: "radio"
+            });
+          else
+            void startPlStation(s);
+        },
         children: [/* @__PURE__ */ jsx("div", {
           className: "st-logo",
           style: s.logo ? {
@@ -16886,7 +16969,7 @@ function App() {
         })]
       }, s.id)), radioList.length === 0 && /* @__PURE__ */ jsx("div", {
         className: "empty",
-        children: stations.length === 0 ? "\u7535\u53F0\u5217\u8868\u8FD8\u6CA1\u52A0\u8F7D\u51FA\u6765" : "\u8FD9\u4E2A\u6761\u4EF6\u4E0B\u6CA1\u6709\u53F0"
+        children: srcLocal ? stations.length === 0 ? "\u7535\u53F0\u5217\u8868\u8FD8\u6CA1\u52A0\u8F7D\u51FA\u6765" : "\u8FD9\u4E2A\u6761\u4EF6\u4E0B\u6CA1\u6709\u53F0" : homePluginId ? "\u8FD9\u4E2A\u63D2\u4EF6\u6CA1\u5F00\u653E\u7535\u53F0\uFF08stations()\uFF09\uFF0C\u6362\u4E2A\u63D2\u4EF6\u6216\u7528\u672C\u5730\u97F3\u4E50\u7684\u4E91\u7AEF\u53F0\u8868" : "\u8FD8\u6CA1\u88C5\u97F3\u6E90\u63D2\u4EF6"
       })]
     })]
   });
@@ -16899,7 +16982,7 @@ function App() {
           className: "page-h1 ph-" + tab,
           children: tab === "home" ? "\u9996\u9875" : tab === "library" ? "\u6211\u7684\u6536\u85CF" : tab === "radio" ? "\u7535\u53F0" : tab === "podcast" ? "\u542C\u4E66" : tab === "local" ? srcLocal ? localSub === "radio" ? "\u672C\u5730\u97F3\u4E50 \xB7 \u7535\u53F0" : "\u672C\u5730\u97F3\u4E50" : "\u4E50\u5E93" : tab === "queue" ? "\u64AD\u5355" : tab === "plugins" ? "\u63D2\u4EF6" : tab === "settings" ? "\u8BBE\u7F6E" : tab === "lyric" ? "\u6B4C\u8BCD" : "\u641C\u7D22\u7ED3\u679C"
         }), /* @__PURE__ */ jsx("p", {
-          children: meta || (tab === "home" ? "\u5F53\u524D\u63D2\u4EF6\u7684\u9996\u9875\uFF0C\u70B9\u5361\u7247\u76F4\u63A5\u64AD" : tab === "radio" ? "\u7F51\u7EDC\u76F4\u64AD\uFF0C\u70B9\u53F0\u5373\u542C" : tab === "podcast" ? "\u641C\u6709\u58F0\u4E66\u3001\u64AD\u5BA2\u8282\u76EE" : tab === "local" ? localInfo || "\u9009\u4E00\u4E2A\u97F3\u4E50\u6587\u4EF6\u5939\uFF0C\u626B\u51FA\u6765\u7684\u6B4C\u76F4\u63A5\u64AD\uFF08\u540C\u540D .lrc \u4F1A\u5F53\u6B4C\u8BCD\uFF09" : tab === "queue" ? "\u6B63\u5728\u653E\u7684 + \u63A5\u4E0B\u6765\u8981\u653E\u7684\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u8DF3\u8FC7\u53BB" : tab === "plugins" ? "\u5BFC\u5165 MyGo / MusicFree \u63D2\u4EF6\uFF0C\u6269\u5C55\u97F3\u6E90" : tab === "settings" ? "\u504F\u597D\u8BBE\u7F6E\uFF0C\u6539\u5B8C\u8BB0\u5F97\u70B9\u4FDD\u5B58" : tab === "lyric" ? "\u8DDF\u7740\u5531\uFF0C\u53EF\u5207\u5361\u62C9OK \u5927\u884C / \u6574\u6BB5\u6EDA\u52A8" : "\u8F93\u5165\u5173\u952E\u8BCD\u5F00\u59CB\u641C\u7D22")
+          children: meta || (tab === "home" ? "\u5F53\u524D\u63D2\u4EF6\u7684\u9996\u9875\uFF0C\u70B9\u5361\u7247\u76F4\u63A5\u64AD" : tab === "radio" ? srcLocal ? "\u4E91\u7AEF\u53F0\u8868\uFF0C\u70B9\u53F0\u5373\u542C" : "\u5F53\u524D\u63D2\u4EF6\u7684\u7535\u53F0\uFF0C\u70B9\u53F0\u5373\u542C" : tab === "podcast" ? "\u641C\u6709\u58F0\u4E66\u3001\u64AD\u5BA2\u8282\u76EE" : tab === "local" ? localInfo || "\u9009\u4E00\u4E2A\u97F3\u4E50\u6587\u4EF6\u5939\uFF0C\u626B\u51FA\u6765\u7684\u6B4C\u76F4\u63A5\u64AD\uFF08\u540C\u540D .lrc \u4F1A\u5F53\u6B4C\u8BCD\uFF09" : tab === "queue" ? "\u6B63\u5728\u653E\u7684 + \u63A5\u4E0B\u6765\u8981\u653E\u7684\uFF0C\u70B9\u4E00\u4E0B\u5C31\u80FD\u8DF3\u8FC7\u53BB" : tab === "plugins" ? "\u5BFC\u5165 MyGo / MusicFree \u63D2\u4EF6\uFF0C\u6269\u5C55\u97F3\u6E90" : tab === "settings" ? "\u504F\u597D\u8BBE\u7F6E\uFF0C\u6539\u5B8C\u8BB0\u5F97\u70B9\u4FDD\u5B58" : tab === "lyric" ? "\u8DDF\u7740\u5531\uFF0C\u53EF\u5207\u5361\u62C9OK \u5927\u884C / \u6574\u6BB5\u6EDA\u52A8" : "\u8F93\u5165\u5173\u952E\u8BCD\u5F00\u59CB\u641C\u7D22")
         })]
       }), err && /* @__PURE__ */ jsx("div", {
         className: "err",
@@ -17813,7 +17896,7 @@ function App() {
               className: "dn-lab",
               children: "\u7535\u53F0"
             }), /* @__PURE__ */ jsx("em", {
-              children: stations.length
+              children: srcLocal ? stations.length : plStations.length
             })]
           }), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
             children: [/* @__PURE__ */ jsxs("button", {
