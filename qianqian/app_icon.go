@@ -13,17 +13,14 @@ import (
    WM_SETICON 换掉窗口图标（标题栏 + 任务栏一起变）。
    exe 文件本身的图标仍是编译时那个，运行中改不了。 */
 
-// 全部图标一套打进 exe：icon-neon / icon-sunset + 11 套配色图标。
+// 全部图标一套打进 exe：icon-neon / icon-sunset + 4 套深色霓虹图标。
 //go:embed assets/*.ico
 var iconFS embed.FS
 
 // IconIDs 可选的图标：classic 是 exe 自带（葫芦音乐图标），其余都是 assets 里的 .ico
 var IconIDs = []string{
 	"classic", "neon", "sunset",
-	"retro-brown", "retro-brass", "retro-wine",
-	"cyber-violet", "cyber-dusk", "cyber-rose",
-	"mist-blue", "sage-green", "oat-beige",
-	"klein-blue", "tomato-indigo",
+	"cyber-violet", "cyber-dusk", "cyber-rose", "oat-beige",
 }
 
 func iconBytes(name string) []byte {
