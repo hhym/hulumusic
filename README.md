@@ -15,6 +15,7 @@ web/                 界面源码（React + Vite），构建产物压成 qianqia
 scripts/build-page.py  把 web 构建产物拼回 page.html 的脚本
 rsrc_windows_amd64.syso   Windows 图标与版本资源
 appicon.ico           图标源文件
+skin-ui/              皮肤界面独立包（8 套皮肤的 JSX + CSS + 主题联动表 + demo）
 ```
 
 `qianqian` 包只 import 标准库和 `github.com/egoist/mygo`，不引任何 mygo-music 的包，

@@ -1,0 +1,48 @@
+/* demo 兜底样式：只负责「让行列表能正常排版」。
+   接进主 App 时整份删掉 —— 这些类（.main/.row/.idx/.cover/.info/.name/.ca/.cb/.tag/.dur/.add/.heart/.q-group）
+   的正式定义在 style.css 里，且吃主题变量（--cover/--dim/--line/--acc 等）。
+   这里把变量给一组静态兜底值，仅为让 demo 单独能看。 */
+:root {
+  --txt: #dfe4ff; --dim: #9aa3e0; --line: rgba(150, 160, 220, .25);
+  --acc: #8fb4ff; --acc2: #b9d0ff; --hover: rgba(140, 155, 255, .14);
+  --panel: #141a2e; --bg: #0d1220; --cover: #2a2f45; --sel: rgba(140, 155, 255, .2);
+  --heart: #ff7a9c; --heart-on: #e0557a;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0b0e17; }
+body { font: 13px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; color: var(--txt); }
+#root { height: 100%; }
+
+.app.skin { height: 100%; padding: 10px; }
+
+.main { padding: 6px 4px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.row { display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 6px; position: relative; min-height: 38px; }
+.idx { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; border: 0; background: var(--cover); color: var(--dim); cursor: pointer; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; }
+.cover { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 5px; background: var(--cover); }
+.info { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; overflow: hidden; }
+.info .name { flex: 1 1 56px; min-width: 0; }
+.info .ca { flex: 0 0 70px; }
+.info .cb { flex: 0 0 62px; }
+.name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca, .cb { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .tag { font-size: 10.5px; color: var(--dim); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+.dur { font-size: 11.5px; color: var(--dim); width: 44px; text-align: right; }
+.add { border: 0; background: transparent; color: var(--dim); cursor: pointer; font-size: 13px; }
+.heart { background: transparent; border: 0; color: var(--dim); cursor: pointer; font-size: 13px; padding: 0 2px; }
+.heart.on { color: var(--heart); }
+.empty { color: var(--dim); font-size: 12px; padding: 14px; text-align: center; }
+
+/* demo 专供的底部皮肤切换条 */
+.demo-bar {
+  position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 5px; padding: 5px 9px; white-space: nowrap;
+  background: rgba(12, 16, 28, .92); border: 1px solid rgba(140, 160, 240, .25);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font-size: 12px; color: #b9c2ea;
+}
+.demo-bar button {
+  border: 1px solid rgba(140, 160, 240, .28); background: transparent; color: #cdd5f5;
+  border-radius: 7px; padding: 3px 8px; font-size: 11.5px; cursor: pointer; white-space: nowrap;
+}
+.demo-bar button.on { background: rgba(140, 160, 240, .28); color: #fff; border-color: rgba(180, 200, 255, .6); }
+.demo-note { margin-left: 6px; opacity: .65; font-size: 11px; }
