@@ -13553,10 +13553,12 @@ function PluginHome({
   onPlayItem,
   onPlayAll,
   page: pageProp,
-  onPage
+  onPage,
+  tr
 }) {
   const [view, setView] = react.exports.useState(null);
   const [pageInner, setPageInner] = react.exports.useState(() => localStorage.getItem(PAGE_KEY) || "");
+  const trx = (x2) => tr ? tr(x2) : x2;
   const controlled = pageProp !== void 0;
   const page = controlled ? pageProp : pageInner;
   const setPage = (p2) => {
@@ -13758,7 +13760,7 @@ function PluginHome({
         className: "home-head",
         children: [(view == null ? void 0 : view.title) && /* @__PURE__ */ jsx("h2", {
           className: "home-title",
-          children: view.title
+          children: trx(view.title)
         }), /* @__PURE__ */ jsxs("div", {
           className: "home-actions",
           children: [page && /* @__PURE__ */ jsx("button", {
@@ -13800,7 +13802,7 @@ function PluginHome({
         children: [/* @__PURE__ */ jsxs("div", {
           className: "home-sec-h",
           children: [/* @__PURE__ */ jsx("h3", {
-            children: sec.title || "\u63A8\u8350"
+            children: sec.title ? trx(sec.title) : "\u63A8\u8350"
           }), sec.subtitle && /* @__PURE__ */ jsx("span", {
             className: "home-sub",
             children: sec.subtitle
@@ -14873,7 +14875,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.2.6";
+const BUILD_TAG = "3.2.7";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -14893,6 +14895,60 @@ async function openExternal(url) {
     window.open(url, "_blank", "noopener");
   }
 }
+const COMMON_NAV = {
+  home: "\u9996\u9875",
+  recommended: "\u63A8\u8350",
+  "recommended for you": "\u4E3A\u4F60\u63A8\u8350",
+  charts: "\u6392\u884C\u699C",
+  "new songs": "\u65B0\u6B4C",
+  "new music": "\u65B0\u6B4C",
+  new: "\u6700\u65B0",
+  latest: "\u6700\u65B0\u4E0A\u4F20",
+  audiobooks: "\u6709\u58F0\u4E66",
+  audiobook: "\u6709\u58F0\u4E66",
+  books: "\u4E66\u7C4D",
+  book: "\u4E66\u7C4D",
+  novels: "\u5C0F\u8BF4",
+  knowledge: "\u77E5\u8BC6",
+  courses: "\u8BFE\u7A0B",
+  podcasts: "\u64AD\u5BA2",
+  podcast: "\u64AD\u5BA2",
+  "saved collections": "\u6211\u7684\u6536\u85CF",
+  collections: "\u5408\u96C6",
+  collection: "\u5408\u96C6",
+  favorites: "\u6536\u85CF",
+  favourite: "\u6536\u85CF",
+  saved: "\u6536\u85CF",
+  following: "\u5173\u6CE8",
+  follows: "\u5173\u6CE8",
+  subscribe: "\u8BA2\u9605",
+  "featured playlists": "\u7CBE\u9009\u6B4C\u5355",
+  playlists: "\u6B4C\u5355",
+  playlist: "\u6B4C\u5355",
+  singers: "\u6B4C\u624B",
+  artists: "\u6B4C\u624B",
+  artist: "\u6B4C\u624B",
+  albums: "\u4E13\u8F91",
+  album: "\u4E13\u8F91",
+  categories: "\u5206\u7C7B",
+  category: "\u5206\u7C7B",
+  genres: "\u66F2\u98CE",
+  genre: "\u66F2\u98CE",
+  rank: "\u699C\u5355",
+  "top list": "\u699C\u5355",
+  toplist: "\u699C\u5355",
+  search: "\u641C\u7D22",
+  discover: "\u53D1\u73B0",
+  radio: "\u7535\u53F0",
+  stations: "\u7535\u53F0",
+  "liked songs": "\u6211\u559C\u6B22\u7684\u97F3\u4E50",
+  liked: "\u559C\u6B22",
+  history: "\u6700\u8FD1\u64AD\u653E",
+  library: "\u4E50\u5E93",
+  videos: "\u89C6\u9891",
+  video: "\u89C6\u9891",
+  mv: "MV"
+};
 const NAV_ICON = {
   home: "home",
   stations: "radio",
@@ -16850,6 +16906,17 @@ function App() {
     }, 1e3);
     return () => clearInterval(t2);
   }, [recInfo.recording]);
+  const plugTr = react.exports.useCallback((text) => {
+    if (!text)
+      return text;
+    const loc = curPlugin == null ? void 0 : curPlugin.locale;
+    if (loc && typeof loc === "object" && typeof loc[text] === "string")
+      return loc[text];
+    const hit = COMMON_NAV[text.trim().toLowerCase()];
+    if (hit)
+      return hit;
+    return text;
+  }, [curPlugin]);
   const plNav = react.exports.useMemo(() => {
     if (srcLocal)
       return [];
@@ -17078,6 +17145,7 @@ function App() {
       pluginId: homePid,
       page: plPage,
       onPage: (p2) => setPlPage(p2),
+      tr: plugTr,
       onPlayItem: (pid, pname, items, i) => playPluginList(pid, pname, items, i),
       onPlayAll: (pid, pname, items) => playPluginList(pid, pname, items, 0)
     }) : tab === "lyric" ? /* @__PURE__ */ jsxs("div", {
@@ -17986,7 +18054,7 @@ function App() {
               setPlPage(n2.page);
               setTab("home");
             },
-            title: "\u63D2\u4EF6\u9875\uFF1A" + n2.title,
+            title: "\u63D2\u4EF6\u9875\uFF1A" + plugTr(n2.title) + (plugTr(n2.title) !== n2.title ? "\uFF08" + n2.title + "\uFF09" : ""),
             children: [/* @__PURE__ */ jsx("span", {
               className: "dn-ico",
               children: /* @__PURE__ */ jsx(Fi, {
@@ -17995,7 +18063,7 @@ function App() {
               })
             }), /* @__PURE__ */ jsx("span", {
               className: "dn-lab",
-              children: n2.title
+              children: plugTr(n2.title)
             })]
           }, "pv-" + n2.page)), srcLocal && /* @__PURE__ */ jsxs(Fragment, {
             children: [/* @__PURE__ */ jsxs("button", {

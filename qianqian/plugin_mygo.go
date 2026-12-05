@@ -632,6 +632,7 @@ func scanMyGoPlugins(state map[string]bool) []Plugin {
 			File:        m.Main,
 			Kind:        pluginKind(id),
 			Navigation:  navigationJSON(m),
+			Locale:      pluginLocale(id),
 			Actions:     actionList(m, id),
 		})
 	}
@@ -647,6 +648,22 @@ func scanMyGoPlugins(state map[string]bool) []Plugin {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// pluginLocale 读插件自带的 zh-CN 词表：MyGo 插件的 title / desc 是英文，
+// 插件目录里的 locales/zh-CN.json 就是给它做中文映射的，侧栏直接拿来用。
+func pluginLocale(id string) map[string]string {
+	for _, name := range []string{"zh-CN.json", "zh_CN.json", "zh.json"} {
+		b, err := os.ReadFile(filepath.Join(pluginsDir(), id, "locales", name))
+		if err != nil {
+			continue
+		}
+		m := map[string]string{}
+		if json.Unmarshal(b, &m) == nil && len(m) > 0 {
+			return m
+		}
+	}
+	return nil
 }
 
 func navigationJSON(m *PluginManifest) string {

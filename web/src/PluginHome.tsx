@@ -51,6 +51,7 @@ export default function PluginHome({
   onPlayAll,
   page: pageProp,
   onPage,
+  tr,
 }: {
   plugins: Plugin[]
   pluginId: string
@@ -59,9 +60,12 @@ export default function PluginHome({
   /** 受控页：左侧侧栏读插件的 navigation，点哪一项就把 page 传进来 */
   page?: string
   onPage?: (page: string) => void
+  /** 插件自带的中文词表（locales/zh-CN.json）：标题、分区名先过一遍 */
+  tr?: (s: string) => string
 }) {
   const [view, setView] = useState<HomeView | null>(null)
   const [pageInner, setPageInner] = useState<string>(() => localStorage.getItem(PAGE_KEY) || '')
+  const trx = (x: string) => (tr ? tr(x) : x)
   const controlled = pageProp !== undefined
   const page = controlled ? pageProp! : pageInner
   const setPage = (p: string) => {
@@ -222,7 +226,7 @@ export default function PluginHome({
       ) : (
         <>
           <div className="home-head">
-            {view?.title && <h2 className="home-title">{view.title}</h2>}
+            {view?.title && <h2 className="home-title">{trx(view.title)}</h2>}
             <div className="home-actions">
               {page && (
                 <button className="home-btn" onClick={() => { setPage(''); localStorage.removeItem(PAGE_KEY) }}>返回首页</button>
@@ -243,7 +247,7 @@ export default function PluginHome({
           {(view?.sections || []).map((sec: HomeSection, si: number) => (
             <section className="home-sec" key={si}>
               <div className="home-sec-h">
-                <h3>{sec.title || '推荐'}</h3>
+                <h3>{sec.title ? trx(sec.title) : '推荐'}</h3>
                 {sec.subtitle && <span className="home-sub">{sec.subtitle}</span>}
                 {sec.page && (
                   <button className="home-btn" onClick={() => { setPage(sec.page); localStorage.setItem(PAGE_KEY, sec.page) }}>更多</button>

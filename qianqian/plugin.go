@@ -42,6 +42,8 @@ type Plugin struct {
 	File        string   `json:"file"`
 	Kind        string   `json:"kind"`
 	Navigation  string   `json:"navigation"`
+	// Locale 是插件自带的 locales/zh-CN.json（英文文案 → 中文），侧栏页标题靠它翻译
+	Locale map[string]string `json:"locale,omitempty"`
 	Actions     []string `json:"actions"`
 	// MinVersion 是插件自己声明的最低程序版本（plugin.json 的 minAppVersion）；
 	// NeedUpdate 表示本机版本太旧，装上/启用也跑不起来，界面上给个提示。

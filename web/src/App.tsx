@@ -190,7 +190,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.2.6'
+const BUILD_TAG = '3.2.7'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -210,6 +210,23 @@ async function openExternal(url: string) {
   } catch {
     window.open(url, '_blank', 'noopener')
   }
+}
+
+// 常见 MyGo 页面标题的中文兜底：插件自己带 locales/zh-CN.json 就优先用它，
+// 没带（或漏词）的插件靠这张表，至少不至于整列英文
+const COMMON_NAV: Record<string, string> = {
+  home: '首页', recommended: '推荐', 'recommended for you': '为你推荐', charts: '排行榜',
+  'new songs': '新歌', 'new music': '新歌', new: '最新', latest: '最新上传',
+  audiobooks: '有声书', audiobook: '有声书', books: '书籍', book: '书籍', novels: '小说',
+  knowledge: '知识', courses: '课程', podcasts: '播客', podcast: '播客',
+  'saved collections': '我的收藏', collections: '合集', collection: '合集', favorites: '收藏',
+  favourite: '收藏', saved: '收藏', following: '关注', follows: '关注', subscribe: '订阅',
+  'featured playlists': '精选歌单', playlists: '歌单', playlist: '歌单',
+  singers: '歌手', artists: '歌手', artist: '歌手', albums: '专辑', album: '专辑',
+  categories: '分类', category: '分类', genres: '曲风', genre: '曲风', rank: '榜单',
+  'top list': '榜单', toplist: '榜单', search: '搜索', discover: '发现', radio: '电台',
+  stations: '电台', 'liked songs': '我喜欢的音乐', liked: '喜欢', history: '最近播放',
+  library: '乐库', videos: '视频', video: '视频', mv: 'MV',
 }
 
 // 插件 navigation 里的 icon 名五花八门（feather / ionicons），映射到本仓的简集；
@@ -1849,6 +1866,17 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return () => clearInterval(t)
   }, [recInfo.recording])
 
+  // 插件自带中文词表：MyGo 插件的 title 多半是英文（Charts / Audiobooks…），
+  // locales/zh-CN.json 就是它的翻译表，查不到就原样显示
+  const plugTr = useCallback((text: string) => {
+    if (!text) return text
+    const loc = (curPlugin as any)?.locale
+    if (loc && typeof loc === 'object' && typeof loc[text] === 'string') return loc[text]
+    const hit = COMMON_NAV[text.trim().toLowerCase()]
+    if (hit) return hit
+    return text
+  }, [curPlugin])
+
   // 插件的 navigation（MyGo 约定：[{page,title,icon}]）：已经是首页/电台的那两项跳过，
   // 剩下的按插件给的顺序排在侧栏「电台」下面，点一下就让首页去 browse(page)
   const plNav = useMemo(() => {
@@ -2010,6 +2038,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           pluginId={homePid}
           page={plPage}
           onPage={(p) => setPlPage(p)}
+          tr={plugTr}
           onPlayItem={(pid, pname, items, i) => playPluginList(pid, pname, items, i)}
           onPlayAll={(pid, pname, items) => playPluginList(pid, pname, items, 0)}
         />
@@ -2520,9 +2549,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 <button key={'pv-' + n.page}
                         className={tab === 'home' && plPage === n.page ? 'on' : ''}
                         onClick={() => { setPlPage(n.page); setTab('home') }}
-                        title={'插件页：' + n.title}>
+                        title={'插件页：' + plugTr(n.title) + (plugTr(n.title) !== n.title ? '（' + n.title + '）' : '')}>
                   <span className="dn-ico"><Fi n={navIcon(n.page, n.icon)} size={14} /></span>
-                  <span className="dn-lab">{n.title}</span>
+                  <span className="dn-lab">{plugTr(n.title)}</span>
                 </button>
               ))}
               {srcLocal && (
