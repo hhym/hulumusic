@@ -1,0 +1,47 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 前端类型检查与构建
+        working-directory: frontend
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx vite build
+
+      - name: 前端纯函数单测（player/limit、player/playChain）
+        working-directory: frontend
+        run: node --experimental-strip-types --test test/*.test.ts
+
+      - name: 绑定完整性检查
+        run: node scripts/check-bindings.mjs
+
+      - name: 重拼 page.html（校验 shim 与内联产物）
+        run: node scripts/assemble-page.mjs
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: standalone/go.mod
+          cache-dependency-path: standalone/go.sum
+
+      - name: 后端 vet 与单测
+        working-directory: standalone
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Windows 交叉编译（只验证能编过，不产出发布）
+        working-directory: standalone
+        run: GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui -s -w" -o /tmp/qianqianmusic.exe .

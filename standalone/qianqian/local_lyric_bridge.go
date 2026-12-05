@@ -1,0 +1,175 @@
+package qianqian
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// 启动时写一次、每播一首再写一次，两次撞在一起会各自写同一个 .tmp 再各自改名，
+// 后改名的那次必然报「找不到文件」。串行化 + 唯一临时名，两个问题一起消掉。
+var lyricBridgeMu sync.Mutex
+var lyricBridgeSeq int64
+
+/* 本地曲库 ↔ 歌词插件的桥。
+
+   LRCLib 歌词这类插件不吃「当前曲目」，它的契约是：读一份 MyGo 格式的本地
+   曲库索引（local/index.json，{version:2,tracks:[{path,size,mod,title,artist,
+   album,duration}]}），自己按 标题/艺人/时长 去 LRCLib 匹配，再把命中的歌词
+   写成音频文件旁边的同名 .lrc —— 这样内置本地音源播放时直接能读到。
+
+   独立版以前既不写这份索引（我们的库是 library-index.json，结构完全不同），
+   也从不调用插件的 played()，所以歌词插件对本地音乐完全无反应。
+
+   这里补两件事：
+     1. 把合并后的曲库写成一份独立索引 <dataDir>/local/hulu-index.json。
+        不写 local/index.json，那份是 MyGo Music 自己的库，不能覆盖。
+     2. 把 LRCLib 插件的 library 设置指向这份索引（只在用户没自己配过时写），
+        并把后台同步间隔设成 1 分钟，让播放时能真的触发同步。
+
+   顺序上正在播放的那首排最前：插件的后台同步每轮只处理有限几首，排第一
+   才能保证「刚放的这首」这一轮就拿到 .lrc。 */
+
+func lyricBridgeDir() string  { return filepath.Join(dataDir(), "local") }
+func lyricBridgePath() string { return filepath.Join(lyricBridgeDir(), "hulu-index.json") }
+
+type lyricBridgeTrack struct {
+	Path        string `json:"path"`
+	Size        int64  `json:"size"`
+	Mod         int64  `json:"mod"`
+	Title       string `json:"title"`
+	Artist      string `json:"artist"`
+	Album       string `json:"album"`
+	AlbumArtist string `json:"albumArtist,omitempty"`
+	Duration    int64  `json:"duration"`
+	Cover       string `json:"cover,omitempty"`
+}
+
+type lyricBridgeIndex struct {
+	Version int                `json:"version"`
+	Tracks  []lyricBridgeTrack `json:"tracks"`
+}
+
+// WriteLyricIndex 把本地曲库写给歌词插件；first 是正在播放的曲目 id（可空），
+// 会排到列表最前面。返回写入的曲目数。
+func (a *App) WriteLyricIndex(first string) int {
+	n, err := writeLyricBridgeIndex(a.LocalLibrary(false).Tracks, first)
+	BootLine(fmt.Sprintf("歌词索引 first=%q 写入 %d 首 %s", first, n, err))
+	if err != "" {
+		BootLine("歌词索引: " + err)
+	}
+	return n
+}
+
+// writeLyricBridgeIndex 是真正干活的那层：曲库一加载完就调一次（不依赖播放），
+// 播放时再调一次把当前这首提到最前。
+func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
+	t0 := time.Now()
+	lyricBridgeMu.Lock()
+	defer lyricBridgeMu.Unlock()
+	defer func() {
+		BootLine(fmt.Sprintf("歌词索引 写索引耗时 %dms（%d 首）", time.Since(t0).Milliseconds(), len(tracks)))
+	}()
+	// 上一份索引里的 size/mod 直接复用：插件只拿它们做「文件变没变」的粗判断，
+	// 没必要每次启动对 1657 个文件逐个 Stat（真机上这一串 hit 磁盘能拖住
+	// 后续好几个方法调用，beta148 日志里 5 秒的空白就是它）。
+	prev := map[string][2]int64{}
+	if b, e := os.ReadFile(lyricBridgePath()); e == nil {
+		var old lyricBridgeIndex
+		if json.Unmarshal(b, &old) == nil {
+			for _, r := range old.Tracks {
+				if r.Path != "" {
+					prev[r.Path] = [2]int64{r.Size, r.Mod}
+				}
+			}
+		}
+	}
+	stats := 0
+
+	rows := make([]lyricBridgeTrack, 0, len(tracks)+1)
+	var head *lyricBridgeTrack
+	for _, t := range tracks {
+		p, err := localTrackPath(t.ID)
+		if err != nil || p == "" {
+			continue
+		}
+		row := lyricBridgeTrack{
+			Path:     p,
+			Title:    t.Name,
+			Artist:   t.Artist,
+			Album:    t.Album,
+			Duration: int64(t.Duration),
+			Cover:    t.Cover,
+		}
+		if v, ok := prev[p]; ok {
+			row.Size, row.Mod = v[0], v[1]
+		} else if st, e := os.Stat(p); e == nil {
+			stats++
+			row.Size = st.Size()
+			row.Mod = st.ModTime().UnixNano()
+		}
+		if first != "" && t.ID == first && head == nil {
+			head = &row
+			continue
+		}
+		rows = append(rows, row)
+	}
+	if head != nil {
+		rows = append([]lyricBridgeTrack{*head}, rows...)
+	}
+	if len(rows) == 0 {
+		// 曲库还没扫出来（或在重扫）：不要用空索引覆盖上一份可用的，
+		// 否则插件这一分钟会把库当成空的。
+		return 0, "曲库为空，保留上一份索引"
+	}
+
+	b, err := json.Marshal(lyricBridgeIndex{Version: 2, Tracks: rows})
+	if err != nil {
+		return 0, err.Error()
+	}
+	if err := os.MkdirAll(lyricBridgeDir(), 0o755); err != nil {
+		return 0, err.Error()
+	}
+	// 先写临时文件再换名：插件可能正好在读，半截 JSON 会被它当成空库缓存一分钟
+	tmp := fmt.Sprintf("%s.%d-%d.tmp", lyricBridgePath(), os.Getpid(), atomic.AddInt64(&lyricBridgeSeq, 1))
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return 0, err.Error()
+	}
+	if err := os.Rename(tmp, lyricBridgePath()); err != nil {
+		return 0, err.Error()
+	}
+	plgT0 := time.Now()
+	pointLyricPluginsAtBridge()
+	BootLine(fmt.Sprintf("歌词索引 插件配置耗时 %dms", time.Since(plgT0).Milliseconds()))
+	if stats > 0 {
+		// 只有增量补测过 Stat 才记一行，稳态（复用上一份）不刷日志
+		BootLine(fmt.Sprintf("歌词索引 复用 %d 首的 size/mod，新测 %d 首", len(rows)-stats, stats))
+	}
+	return len(rows), ""
+}
+
+// pointLyricPluginsAtBridge 让已知的歌词插件读这份索引。只在用户没设置过
+// library 时写，不覆盖手动配置。改动会写进引导日志，用户能在插件设置页看到
+// 这两项，也能自己改回来（我们不再重复覆盖）。
+func pointLyricPluginsAtBridge() {
+	p := lyricBridgePath()
+	for _, id := range []string{"lrclib-lyrics", "lrclib"} {
+		cur, _ := (&App{}).PluginSettings(id)
+		if cur == nil {
+			continue
+		}
+		if v, ok := cur["library"]; !ok || v == "" {
+			(&App{}).SavePluginSetting(id, "library", p)
+			BootLine(fmt.Sprintf("歌词插件 %s: library 未设置过，指向 %s", id, p))
+		}
+		if v, ok := cur["syncIntervalMinutes"]; !ok || v == "" {
+			// 默认 15 分钟才同步一轮，等于用户放一首新歌基本等不到歌词
+			(&App{}).SavePluginSetting(id, "syncIntervalMinutes", "1")
+			BootLine(fmt.Sprintf("歌词插件 %s: syncIntervalMinutes 未设置过，设为 1 分钟（可在插件设置里改回）", id))
+		}
+	}
+}

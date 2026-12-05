@@ -1,0 +1,39 @@
+<!-- 桥接 shim：localStorage 兜底 + window.go.main.App 调用代理。
+     由 scripts/assemble-page.mjs 拼进 page.html，不要手改 page.html。 -->
+<script>
+(function(){
+  // about:blank / 无 origin 时 localStorage 会抛 SecurityError，前端 useState
+  // 里一读就白屏。这里探一下，不可用就换成内存版，至少界面能起来。
+  try { window.localStorage.getItem('__qqjt_probe'); }
+  catch (e) {
+    var mem = Object.create(null);
+    var ls = {
+      getItem: function(k){ return k in mem ? mem[k] : null; },
+      setItem: function(k,v){ mem[k] = String(v); },
+      removeItem: function(k){ delete mem[k]; },
+      clear: function(){ mem = Object.create(null); },
+      key: function(i){ return Object.keys(mem)[i] || null; },
+      get length(){ return Object.keys(mem).length; }
+    };
+    try { Object.defineProperty(window, 'localStorage', { configurable: true, value: ls }); } catch (e2) {}
+  }
+  window.go = window.go || {};
+  window.go.main = window.go.main || {};
+  window.go.main.App = new Proxy({}, {
+    get: function(_t, k){
+      if (k === 'then' || k === 'toJSON') return undefined;
+      return function(){
+        var args = Array.prototype.slice.call(arguments);
+        try {
+          if (!window.mygo) return Promise.resolve(null);
+          // mygo.call(method, ...args) 是按位置展开的，这里必须把参数摊平，
+          // 直接传数组会让 Go 收到一个 JSON 数组当第一个参数。
+          return Promise.resolve(
+            window.mygo.call.apply(window.mygo, ['App.' + String(k)].concat(args))
+          );
+        } catch (e) { return Promise.resolve(null); }
+      };
+    }
+  });
+})();
+</script>

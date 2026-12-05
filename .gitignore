@@ -1,10 +1,4 @@
 # 构建产物
 *.exe
-!qianqian/assets/ffmpeg-win64.exe
-*.zip
-build/bin/
-web/node_modules/
-web/dist/
-web/package.json.md5
-*.log
-.DS_Store
+frontend/node_modules/
+standalone/bin/
