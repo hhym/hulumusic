@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.54'
+const BUILD_TAG = '3.3.55'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2021,9 +2021,40 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   }
 
+  // 点台即听：本地源直接起播云台地址，插件源走插件的 stations() 取曲
+  const startStation = (s: any) => {
+    if (srcLocal) play({id: s.id, name: s.name, artist: s.desc || '', album: s.region || '', cover: s.logo || '', duration: 0, source: 'radio'})
+    else void startPlStation(s)
+  }
+
   // 电台页主体：插件源是独立 tab，本地伪源里作为本地音乐的一个子视图
   const radioBody = (
         <div className="radio-wrap">
+          <div className="rd-hero">
+            <div className="rd-hero-art" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4"
+                   strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="2.2" />
+                <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" />
+                <path d="M5.4 18.6a9.4 9.4 0 0 1 0-13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2" />
+              </svg>
+            </div>
+            <div className="rd-hero-info">
+              <span className="rd-hero-kicker">私人电台</span>
+              <h2>听见更多好音乐</h2>
+              <p>{radioList.length
+                ? (srcLocal ? '云端台表里挑一台，随机开场永远不会重复太久' : '来自当前插件的电台，点一下就开始播')
+                : '台表还在路上，先刷新一下'}</p>
+              <button className="rd-hero-play" disabled={!radioList.length}
+                      onClick={() => {
+                        const list = radioList
+                        const s = list[Math.floor(Math.random() * list.length)]
+                        if (s) startStation(s)
+                      }}>
+                <span className="rd-hero-tri" aria-hidden="true">▶</span>开始收听
+              </button>
+            </div>
+          </div>
           <div className="rd-bar">
             <input className="rd-q" value={radioQ} placeholder="搜台名 / 节目"
                    onChange={(e) => setRadioQ(e.target.value)} />
@@ -2051,17 +2082,23 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           )}
           <div className="grid">
           {radioList.map((s) => (
-            <button key={s.id} className="station"
-                    onClick={() => {
-                      if (srcLocal) play({id: s.id, name: s.name, artist: s.desc || '', album: s.region || '', cover: s.logo || '', duration: 0, source: 'radio'})
-                      else void startPlStation(s)
-                    }}>
-              <div className="st-logo" style={s.logo ? {backgroundImage: `url(${s.logo})`} : undefined} />
+            <button key={s.id} className="station" onClick={() => startStation(s)} title={'收听：' + s.name}>
+              <div className="st-logo" style={s.logo ? {backgroundImage: `url(${s.logo})`} : undefined}>
+                {s.logo ? '' : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+                       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="2" />
+                    <path d="M8.6 15.4a4.8 4.8 0 0 1 0-6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8" />
+                    <path d="M6 18a8.4 8.4 0 0 1 0-12M18 6a8.4 8.4 0 0 1 0 12" />
+                  </svg>
+                )}
+              </div>
               <div className="st-info">
                 <div className="st-name">{s.name}</div>
                 <div className="st-desc">{s.desc}</div>
               </div>
-              <span className="st-region">{s.region}</span>
+              <span className="st-play" aria-hidden="true">▶</span>
+              {!!s.region && <span className="st-region">{s.region}</span>}
             </button>
           ))}
           {radioList.length === 0 && (
