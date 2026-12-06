@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.59'
+const BUILD_TAG = '3.3.60'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2301,7 +2301,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               {localView.map((t, i) => (
                 <div key={t.id + i} className={'row' + (cur?.id === t.id ? ' on' : '')}>
                   <button className="idx" onClick={() => play(t)}>{playing && cur?.id === t.id ? <Fi n="pause-solid" size={13} fill sw={0} /> : <Fi n="play-solid" size={13} fill sw={0} />}</button>
-                  <div className="cover" />
+                  <div className="cover"
+                       style={withPoolCover(t).cover ? {backgroundImage: `url(${withPoolCover(t).cover})`} : undefined} />
                   <div className="info">
                     <div className="name">{t.name}</div>
                     <div className="ca">{t.artist || '未知艺人'}</div>
