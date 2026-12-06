@@ -51,6 +51,7 @@ export default function SignInModal({req, onClose}: {req: SignInRequest; onClose
         {req.text && <p className="qr-tip">{req.text}</p>}
 
         {img ? <img className="qr-img" src={img} alt="登录二维码" /> : null}
+        {img ? <p className="qr-hint">打开手机上的对应 App，用「扫一扫」确认登录；扫完这里会自动关闭</p> : null}
         {kind === 'image' ? <img className="qr-img" src={req.qr} alt="登录二维码" /> : null}
         {kind === 'content' && !img ? (
           <div className="qr-fallback">

@@ -130,6 +130,10 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
   const [onlineInstalling, setOnlineInstalling] = useState('')
 
 
+  // 每个插件的登录态：列表里直接给「扫码登录」，不用点进详情
+  const [accMap, setAccMap] = useState<Record<string, any>>({})
+  const [loginBusy, setLoginBusy] = useState('')
+
   // 当前音源：跟主界面共用 localStorage 的 qqqt-home-plugin，改完发事件让左侧下拉同步
   const [srcId, setSrcId] = useState<string>(() => {
     try { return localStorage.getItem('qqqt-home-plugin') || '' } catch { return '' }
@@ -161,6 +165,12 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
     try {
       const r = await callList('Plugins')
       setList(r.list)
+      // 支持登录的插件顺手查一下账号，列表里显示「已登录 / 扫码登录」
+      const m: Record<string, any> = {}
+      await Promise.all(r.list.filter(needQr).map(async (p) => {
+        try { m[p.id] = await mygoAccount(p.id) } catch { m[p.id] = null }
+      }))
+      setAccMap(m)
       onChanged?.()   // 进页面就同步一次，左侧音源下拉不必等用户点开关
       if (r.err) setErr(r.err)
     } catch (e: any) {
@@ -417,6 +427,27 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
       flash('设置已保存')
     } catch (e: any) {
       setErr(String(e?.message || e))
+    }
+  }
+
+  // 有 signIn 导出的插件才给二维码入口（web-scraper 类插件不需要登录）
+  function needQr(p: Plugin) {
+    return (p.actions || []).includes('signIn')
+  }
+
+  async function loginPlugin(p: Plugin) {
+    if (loginBusy) return
+    setLoginBusy(p.id)
+    setErr('')
+    try {
+      const who = await mygoSignIn(p.id)
+      setAccMap((prev) => ({...prev, [p.id]: who || {name: '已登录'}}))
+      flash('登录成功：' + (who?.name || who?.nickname || p.name))
+      reload()   // 登录成功插件常会多发一次「账号变更」，顺手刷新列表上的登录态
+    } catch (e: any) {
+      setErr('登录 ' + p.name + ' 失败：' + String(e?.message || e || ''))
+    } finally {
+      setLoginBusy('')
     }
   }
 
@@ -695,6 +726,23 @@ export default function PluginsPage({ onPlay, onChanged }: { onPlay: (t: Track) 
                         title="用这个音源试搜一下">
                   <Fi n="search" size={14} />
                 </button>
+                {needQr(p) && (
+                  <button className={'mini-btn qr-login' + (accMap[p.id] ? ' on' : '')}
+                          onClick={() => loginPlugin(p)}
+                          disabled={!!loginBusy}
+                          title={accMap[p.id]
+                            ? '已登录 ' + (accMap[p.id]?.name || accMap[p.id]?.nickname || '') + '，点一下重新扫码'
+                            : '扫码登录这个插件的账号（二维码会出现）'}>
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"
+                         strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <rect x="3.5" y="3.5" width="7" height="7" rx="1.4" />
+                      <rect x="13.5" y="3.5" width="7" height="7" rx="1.4" />
+                      <rect x="3.5" y="13.5" width="7" height="7" rx="1.4" />
+                      <path d="M14 14h2.4v2.4H14zM19 19h1.5M19 14h1.5v1.5M14 20.5h2.4" />
+                    </svg>
+                    <span>{loginBusy === p.id ? '等待扫码…' : accMap[p.id] ? '已登录' : '登录'}</span>
+                  </button>
+                )}
                 <button className={'switch' + (p.enabled ? ' on' : '')} onClick={() => toggle(p)} title="启用 / 关闭">
                   <i />
                 </button>

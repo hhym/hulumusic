@@ -10298,6 +10298,8 @@ function PluginsPage({
   const [onlinePage, setOnlinePage] = react.exports.useState(1);
   const [onlineMore, setOnlineMore] = react.exports.useState(false);
   const [onlineInstalling, setOnlineInstalling] = react.exports.useState("");
+  const [accMap, setAccMap] = react.exports.useState({});
+  const [loginBusy, setLoginBusy] = react.exports.useState("");
   const [srcId, setSrcId] = react.exports.useState(() => {
     try {
       return localStorage.getItem("qqqt-home-plugin") || "";
@@ -10338,6 +10340,15 @@ function PluginsPage({
     try {
       const r2 = await callList("Plugins");
       setList(r2.list);
+      const m2 = {};
+      await Promise.all(r2.list.filter(needQr).map(async (p2) => {
+        try {
+          m2[p2.id] = await mygoAccount(p2.id);
+        } catch {
+          m2[p2.id] = null;
+        }
+      }));
+      setAccMap(m2);
       onChanged == null ? void 0 : onChanged();
       if (r2.err)
         setErr(r2.err);
@@ -10641,6 +10652,30 @@ function PluginsPage({
       flash("\u8BBE\u7F6E\u5DF2\u4FDD\u5B58");
     } catch (e) {
       setErr(String((e == null ? void 0 : e.message) || e));
+    }
+  }
+  function needQr(p2) {
+    return (p2.actions || []).includes("signIn");
+  }
+  async function loginPlugin(p2) {
+    if (loginBusy)
+      return;
+    setLoginBusy(p2.id);
+    setErr("");
+    try {
+      const who = await mygoSignIn(p2.id);
+      setAccMap((prev) => ({
+        ...prev,
+        [p2.id]: who || {
+          name: "\u5DF2\u767B\u5F55"
+        }
+      }));
+      flash("\u767B\u5F55\u6210\u529F\uFF1A" + ((who == null ? void 0 : who.name) || (who == null ? void 0 : who.nickname) || p2.name));
+      reload();
+    } catch (e) {
+      setErr("\u767B\u5F55 " + p2.name + " \u5931\u8D25\uFF1A" + String((e == null ? void 0 : e.message) || e || ""));
+    } finally {
+      setLoginBusy("");
     }
   }
   async function doSignIn() {
@@ -11008,64 +11043,106 @@ function PluginsPage({
         children: "\u8FD8\u6CA1\u6709\u63D2\u4EF6\u3002\u88C5\u4E00\u4E2A\u4E4B\u540E\u8FD9\u91CC\u4F1A\u51FA\u73B0\u5F00\u5173\u548C\u8BD5\u641C\u5165\u53E3\u3002"
       }), /* @__PURE__ */ jsx("div", {
         className: "plug-list",
-        children: list.map((p2) => /* @__PURE__ */ jsxs("div", {
-          className: "plug-item" + (sel === p2.id ? " sel" : ""),
-          children: [/* @__PURE__ */ jsxs("div", {
-            className: "plug-main",
+        children: list.map((p2) => {
+          var _a2, _b2;
+          return /* @__PURE__ */ jsxs("div", {
+            className: "plug-item" + (sel === p2.id ? " sel" : ""),
             children: [/* @__PURE__ */ jsxs("div", {
-              className: "plug-name",
-              children: [p2.name, p2.version ? /* @__PURE__ */ jsxs("span", {
-                className: "plug-ver",
-                children: ["v", p2.version]
-              }) : null, /* @__PURE__ */ jsx("span", {
-                className: "plug-kind",
-                children: p2.kind === "musicfree" ? "MusicFree" : "MyGo"
-              }), !p2.compatible && /* @__PURE__ */ jsx("span", {
-                className: "plug-off",
-                title: "\u8BFB\u4E0D\u51FA\u53EF\u6267\u884C\u5BFC\u51FA",
-                children: "\u4E0D\u517C\u5BB9"
-              }), p2.needUpdate && /* @__PURE__ */ jsx("span", {
-                className: "plug-off",
-                title: "\u8FD9\u4E2A\u63D2\u4EF6\u8981\u6C42 " + (p2.minVersion || "\u66F4\u65B0\u7684\u7248\u672C") + "\uFF0C\u5148\u66F4\u65B0\u7A0B\u5E8F",
-                children: "\u9700\u66F4\u65B0"
-              }), !p2.enabled && /* @__PURE__ */ jsx("span", {
-                className: "plug-off",
-                children: "\u5DF2\u5173\u95ED"
+              className: "plug-main",
+              children: [/* @__PURE__ */ jsxs("div", {
+                className: "plug-name",
+                children: [p2.name, p2.version ? /* @__PURE__ */ jsxs("span", {
+                  className: "plug-ver",
+                  children: ["v", p2.version]
+                }) : null, /* @__PURE__ */ jsx("span", {
+                  className: "plug-kind",
+                  children: p2.kind === "musicfree" ? "MusicFree" : "MyGo"
+                }), !p2.compatible && /* @__PURE__ */ jsx("span", {
+                  className: "plug-off",
+                  title: "\u8BFB\u4E0D\u51FA\u53EF\u6267\u884C\u5BFC\u51FA",
+                  children: "\u4E0D\u517C\u5BB9"
+                }), p2.needUpdate && /* @__PURE__ */ jsx("span", {
+                  className: "plug-off",
+                  title: "\u8FD9\u4E2A\u63D2\u4EF6\u8981\u6C42 " + (p2.minVersion || "\u66F4\u65B0\u7684\u7248\u672C") + "\uFF0C\u5148\u66F4\u65B0\u7A0B\u5E8F",
+                  children: "\u9700\u66F4\u65B0"
+                }), !p2.enabled && /* @__PURE__ */ jsx("span", {
+                  className: "plug-off",
+                  children: "\u5DF2\u5173\u95ED"
+                })]
+              }), /* @__PURE__ */ jsxs("div", {
+                className: "plug-sub",
+                children: [p2.author ? "\u4F5C\u8005 " + p2.author + " \xB7 " : "", fmtSize(p2.size), " \xB7 ", p2.installedAt, p2.description ? " \xB7 " + p2.description : ""]
               })]
             }), /* @__PURE__ */ jsxs("div", {
-              className: "plug-sub",
-              children: [p2.author ? "\u4F5C\u8005 " + p2.author + " \xB7 " : "", fmtSize(p2.size), " \xB7 ", p2.installedAt, p2.description ? " \xB7 " + p2.description : ""]
+              className: "plug-ops",
+              children: [/* @__PURE__ */ jsx("button", {
+                className: "mini-btn src-btn" + (srcId === p2.id ? " on" : ""),
+                onClick: () => pickSource(p2),
+                title: srcId === p2.id ? "\u5F53\u524D\u97F3\u6E90\u5C31\u662F\u5B83" : "\u8BBE\u4E3A\u5F53\u524D\u97F3\u6E90\uFF08\u5DE6\u4FA7\u4E0B\u62C9\u3001\u641C\u7D22\u90FD\u7528\u5B83\uFF09",
+                children: /* @__PURE__ */ jsx(Fi, {
+                  n: "power",
+                  size: 14
+                })
+              }), /* @__PURE__ */ jsx("button", {
+                className: "mini-btn",
+                onClick: () => test(p2),
+                title: "\u7528\u8FD9\u4E2A\u97F3\u6E90\u8BD5\u641C\u4E00\u4E0B",
+                children: /* @__PURE__ */ jsx(Fi, {
+                  n: "search",
+                  size: 14
+                })
+              }), needQr(p2) && /* @__PURE__ */ jsxs("button", {
+                className: "mini-btn qr-login" + (accMap[p2.id] ? " on" : ""),
+                onClick: () => loginPlugin(p2),
+                disabled: !!loginBusy,
+                title: accMap[p2.id] ? "\u5DF2\u767B\u5F55 " + (((_a2 = accMap[p2.id]) == null ? void 0 : _a2.name) || ((_b2 = accMap[p2.id]) == null ? void 0 : _b2.nickname) || "") + "\uFF0C\u70B9\u4E00\u4E0B\u91CD\u65B0\u626B\u7801" : "\u626B\u7801\u767B\u5F55\u8FD9\u4E2A\u63D2\u4EF6\u7684\u8D26\u53F7\uFF08\u4E8C\u7EF4\u7801\u4F1A\u51FA\u73B0\uFF09",
+                children: [/* @__PURE__ */ jsxs("svg", {
+                  viewBox: "0 0 24 24",
+                  width: "14",
+                  height: "14",
+                  fill: "none",
+                  stroke: "currentColor",
+                  strokeWidth: "1.6",
+                  strokeLinecap: "round",
+                  strokeLinejoin: "round",
+                  "aria-hidden": "true",
+                  children: [/* @__PURE__ */ jsx("rect", {
+                    x: "3.5",
+                    y: "3.5",
+                    width: "7",
+                    height: "7",
+                    rx: "1.4"
+                  }), /* @__PURE__ */ jsx("rect", {
+                    x: "13.5",
+                    y: "3.5",
+                    width: "7",
+                    height: "7",
+                    rx: "1.4"
+                  }), /* @__PURE__ */ jsx("rect", {
+                    x: "3.5",
+                    y: "13.5",
+                    width: "7",
+                    height: "7",
+                    rx: "1.4"
+                  }), /* @__PURE__ */ jsx("path", {
+                    d: "M14 14h2.4v2.4H14zM19 19h1.5M19 14h1.5v1.5M14 20.5h2.4"
+                  })]
+                }), /* @__PURE__ */ jsx("span", {
+                  children: loginBusy === p2.id ? "\u7B49\u5F85\u626B\u7801\u2026" : accMap[p2.id] ? "\u5DF2\u767B\u5F55" : "\u767B\u5F55"
+                })]
+              }), /* @__PURE__ */ jsx("button", {
+                className: "switch" + (p2.enabled ? " on" : ""),
+                onClick: () => toggle(p2),
+                title: "\u542F\u7528 / \u5173\u95ED",
+                children: /* @__PURE__ */ jsx("i", {})
+              }), /* @__PURE__ */ jsx("button", {
+                className: "danger-mini",
+                onClick: () => remove(p2),
+                children: "\u5220\u9664"
+              })]
             })]
-          }), /* @__PURE__ */ jsxs("div", {
-            className: "plug-ops",
-            children: [/* @__PURE__ */ jsx("button", {
-              className: "mini-btn src-btn" + (srcId === p2.id ? " on" : ""),
-              onClick: () => pickSource(p2),
-              title: srcId === p2.id ? "\u5F53\u524D\u97F3\u6E90\u5C31\u662F\u5B83" : "\u8BBE\u4E3A\u5F53\u524D\u97F3\u6E90\uFF08\u5DE6\u4FA7\u4E0B\u62C9\u3001\u641C\u7D22\u90FD\u7528\u5B83\uFF09",
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "power",
-                size: 14
-              })
-            }), /* @__PURE__ */ jsx("button", {
-              className: "mini-btn",
-              onClick: () => test(p2),
-              title: "\u7528\u8FD9\u4E2A\u97F3\u6E90\u8BD5\u641C\u4E00\u4E0B",
-              children: /* @__PURE__ */ jsx(Fi, {
-                n: "search",
-                size: 14
-              })
-            }), /* @__PURE__ */ jsx("button", {
-              className: "switch" + (p2.enabled ? " on" : ""),
-              onClick: () => toggle(p2),
-              title: "\u542F\u7528 / \u5173\u95ED",
-              children: /* @__PURE__ */ jsx("i", {})
-            }), /* @__PURE__ */ jsx("button", {
-              className: "danger-mini",
-              onClick: () => remove(p2),
-              children: "\u5220\u9664"
-            })]
-          })]
-        }, p2.id))
+          }, p2.id);
+        })
       })]
     }), current && /* @__PURE__ */ jsxs("section", {
       className: "set-card",
@@ -13439,6 +13516,9 @@ function SignInModal({
         className: "qr-img",
         src: img,
         alt: "\u767B\u5F55\u4E8C\u7EF4\u7801"
+      }) : null, img ? /* @__PURE__ */ jsx("p", {
+        className: "qr-hint",
+        children: "\u6253\u5F00\u624B\u673A\u4E0A\u7684\u5BF9\u5E94 App\uFF0C\u7528\u300C\u626B\u4E00\u626B\u300D\u786E\u8BA4\u767B\u5F55\uFF1B\u626B\u5B8C\u8FD9\u91CC\u4F1A\u81EA\u52A8\u5173\u95ED"
       }) : null, kind === "image" ? /* @__PURE__ */ jsx("img", {
         className: "qr-img",
         src: req.qr,
@@ -14905,7 +14985,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.55";
+const BUILD_TAG = "3.3.56";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -20616,6 +20696,13 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .plug-ops{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .plug-ops .mini-btn,.plug-ops .src-btn{width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;flex:0 0 auto}
 .plug-ops .mini-btn.txt{width:auto;padding:0 10px;font-size:12px}
+/* 列表里的扫码登录：默认灰边框，登录过就是主题色描边 + 文字 */
+.plug-ops .qr-login{width:auto!important;gap:5px;padding:0 9px!important;font-size:12px;color:var(--txt)}
+.plug-ops .qr-login span{white-space:nowrap;line-height:1}
+.plug-ops .qr-login:hover{border-color:var(--acc);color:var(--acc)}
+.plug-ops .qr-login.on{border-color:var(--acc);color:var(--acc)}
+.plug-ops .qr-login.on svg{opacity:.95}
+.plug-ops .qr-login:disabled{opacity:.6;cursor:default}
 .plug-test{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 .empty.small{padding:20px 0;font-size:12.5px}
 
@@ -20830,6 +20917,7 @@ html[data-theme='dark'] .plug-kind {
   width:220px;height:220px;display:block;margin:0 auto;
   background:#fff;border-radius:8px;padding:6px;
 }
+.qr-hint{font-size:11.5px;color:var(--dim);line-height:1.6;margin:12px auto 0;max-width:240px}
 .qr-fallback{font-size:12px;color:var(--dim);line-height:1.7;text-align:left;word-break:break-all}
 .qr-fallback code{display:block;margin-top:8px;font-size:11px;color:var(--txt)}
 .qr-ops{margin-top:16px;display:flex;justify-content:center}

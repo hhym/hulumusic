@@ -565,6 +565,13 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .plug-ops{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .plug-ops .mini-btn,.plug-ops .src-btn{width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;flex:0 0 auto}
 .plug-ops .mini-btn.txt{width:auto;padding:0 10px;font-size:12px}
+/* 列表里的扫码登录：默认灰边框，登录过就是主题色描边 + 文字 */
+.plug-ops .qr-login{width:auto!important;gap:5px;padding:0 9px!important;font-size:12px;color:var(--txt)}
+.plug-ops .qr-login span{white-space:nowrap;line-height:1}
+.plug-ops .qr-login:hover{border-color:var(--acc);color:var(--acc)}
+.plug-ops .qr-login.on{border-color:var(--acc);color:var(--acc)}
+.plug-ops .qr-login.on svg{opacity:.95}
+.plug-ops .qr-login:disabled{opacity:.6;cursor:default}
 .plug-test{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 .empty.small{padding:20px 0;font-size:12.5px}
 
@@ -779,6 +786,7 @@ html[data-theme='dark'] .plug-kind {
   width:220px;height:220px;display:block;margin:0 auto;
   background:#fff;border-radius:8px;padding:6px;
 }
+.qr-hint{font-size:11.5px;color:var(--dim);line-height:1.6;margin:12px auto 0;max-width:240px}
 .qr-fallback{font-size:12px;color:var(--dim);line-height:1.7;text-align:left;word-break:break-all}
 .qr-fallback code{display:block;margin-top:8px;font-size:11px;color:var(--txt)}
 .qr-ops{margin-top:16px;display:flex;justify-content:center}
