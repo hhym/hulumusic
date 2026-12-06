@@ -7,6 +7,7 @@ import NowPlaying from './NowPlaying'
 import MiniPlayer from './MiniPlayer'
 import {NEXT_THEME, THEME_ICON, THEME_LABEL, isTheme, type Theme} from './theme'
 import {Fi, FN} from './feather'
+import localSrcIcon from './assets/images/icon-local-64.png'
 import SignInModal, {type SignInRequest} from './SignInModal'
 import {
   decodePluginTrackId,
@@ -190,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.2'
+const BUILD_TAG = '3.3.3'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -262,7 +263,8 @@ export default function App() {
   // 应用图标：classic（exe 自带）/ neon（霓虹）/ sunset（暖橙）。界面 logo 直接换图，
   // 窗口 + 任务栏图标交给后端 SetAppIcon（Win32 WM_SETICON）。
   const [appIcon, setAppIcon] = useState<string>('classic')
-  const [tab, setTab] = useState<Tab>('home')
+  // 启动就落本地音乐页（与默认音源一致）
+  const [tab, setTab] = useState<Tab>('local')
   const [q, setQ] = useState('千千阙歌')
   // 桌面版左侧歌单：按专辑把收藏分组，点一下只看这张
   const [libAlbum, setLibAlbum] = useState('')
@@ -313,7 +315,8 @@ export default function App() {
   const [signInReq, setSignInReq] = useState<SignInRequest | null>(null)
   const [plugins, setPlugins] = useState<any[]>([])
   // 当前音源：主面板首页跟着它走，侧栏品牌位就是它的翻页切换器
-  const [homePid, setHomePid] = useState<string>(() => localStorage.getItem('qqqt-home-plugin') || '')
+  // 启动永远落在「本地音乐」：不再读上次停在哪，插件源要自己在左上角换过去
+  const [homePid, setHomePid] = useState<string>('local')
   const [plMenuOpen, setPlMenuOpen] = useState(false)
   useEffect(() => {
     if (!plMenuOpen) return
@@ -1318,6 +1321,13 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
       setErr(String(e?.message || e))
     } finally { setLocalBusy(false) }
   }
+
+  // 启动就在本地源：把已记住的音乐目录读出来（目录 chip 要能看到）
+  useEffect(() => {
+    const app: any = G()
+    if (!app?.LocalDirs) return
+    app.LocalDirs().then((d: any) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {})
+  }, [])
 
   // 本地曲库：挂载时先读后端索引缓存（library-index.json），几千首的库不必每次
   // 启动都遍历一遍目录；只有签名对不上（新增/删改了文件）时后端才重扫那一段。
@@ -2535,7 +2545,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       title={curPlugin ? '当前音源：' + curPlugin.name : '还没装音源插件'}>
                 {curPlugin ? (
                   <>
-                    <span className="dnp-badge">{String(curPlugin.name || '?').trim().slice(0, 1)}</span>
+                    {srcLocal
+                      ? <img className="dnp-badge dnp-badge-img" src={localSrcIcon} alt="" />
+                      : <span className="dnp-badge">{String(curPlugin.name || '?').trim().slice(0, 1)}</span>}
                     <div className="dnp-id">
                       <b>{curPlugin.name}</b>
                       <span className="dnp-sub">{enabledPl.length > 1 ? '共 ' + enabledPl.length + ' 个音源' : '音源'}</span>
@@ -2556,7 +2568,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   <div className="dnp-menu">
                     <button className={srcLocal ? 'on' : ''} onClick={() => pickPlugin('local')}
                             title="本地音乐（本地曲库 / 歌单 / 喜欢）">
-                      <span className="dnp-badge sm loc">本</span>
+                      <img className="dnp-badge sm dnp-badge-img" src={localSrcIcon} alt="" />
                       <span className="dnp-name">本地音乐</span>
                       {srcLocal && <span className="dnp-tick">✓</span>}
                     </button>
