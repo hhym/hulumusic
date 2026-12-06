@@ -10114,6 +10114,7 @@ const FI = {
   "package": '<line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
   "clipboard": '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>',
   "crosshair": '<circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>',
+  "user": '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   "settings": '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   "home": '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   "heart": '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
@@ -14985,7 +14986,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.56";
+const BUILD_TAG = "3.3.57";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -15614,6 +15615,7 @@ function App() {
     return () => clearTimeout(t2);
   }, [toast]);
   const [accounts, setAccounts] = react.exports.useState([]);
+  const [accOpen, setAccOpen] = react.exports.useState(false);
   react.exports.useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
@@ -18646,7 +18648,20 @@ function App() {
           })]
         }), /* @__PURE__ */ jsxs("div", {
           className: "dn-foot",
-          children: [/* @__PURE__ */ jsx("button", {
+          children: [/* @__PURE__ */ jsxs("button", {
+            className: "dn-acc",
+            title: "\u8D26\u53F7 / \u626B\u7801\u767B\u5F55",
+            onClick: () => {
+              setAccOpen(true);
+              void refreshAccounts();
+            },
+            children: [/* @__PURE__ */ jsx(Fi, {
+              n: "user",
+              size: 14
+            }), accounts.length > 0 && /* @__PURE__ */ jsx("i", {
+              className: "dn-acc-dot"
+            })]
+          }), /* @__PURE__ */ jsx("button", {
             title: "\u7535\u53F0",
             onClick: () => setTab("radio"),
             children: /* @__PURE__ */ jsx(Fi, {
@@ -19894,6 +19909,76 @@ function App() {
     }), signInReq && /* @__PURE__ */ jsx(SignInModal, {
       req: signInReq,
       onClose: () => setSignInReq(null)
+    }), accOpen && /* @__PURE__ */ jsx("div", {
+      className: "mask",
+      onClick: () => setAccOpen(false),
+      children: /* @__PURE__ */ jsxs("div", {
+        className: "acc-sheet",
+        onClick: (e) => e.stopPropagation(),
+        children: [/* @__PURE__ */ jsxs("div", {
+          className: "acc-h",
+          children: [/* @__PURE__ */ jsx("h4", {
+            children: "\u8D26\u53F7"
+          }), /* @__PURE__ */ jsx("button", {
+            className: "acc-x",
+            onClick: () => setAccOpen(false),
+            title: "\u5173\u95ED",
+            children: "\xD7"
+          })]
+        }), /* @__PURE__ */ jsx("p", {
+          className: "acc-src",
+          children: srcLocal ? "\u5F53\u524D\u97F3\u6E90\uFF1A\u672C\u5730\u97F3\u4E50\uFF08\u4F2A\u6E90\uFF0C\u4E0D\u9700\u8981\u767B\u5F55\uFF09" : "\u5F53\u524D\u97F3\u6E90\uFF1A" + ((curPlugin == null ? void 0 : curPlugin.name) || "\u672A\u9009")
+        }), /* @__PURE__ */ jsxs("div", {
+          className: "acc-list",
+          children: [accounts.length === 0 && /* @__PURE__ */ jsx("div", {
+            className: "acc-empty",
+            children: "\u8FD8\u6CA1\u6709\u767B\u5F55\u4EFB\u4F55\u63D2\u4EF6\u8D26\u53F7"
+          }), accounts.map((a) => /* @__PURE__ */ jsxs("div", {
+            className: "acc-row",
+            children: [/* @__PURE__ */ jsx("span", {
+              className: "acc-ava",
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: "user",
+                size: 13
+              })
+            }), /* @__PURE__ */ jsxs("div", {
+              className: "acc-txt",
+              children: [/* @__PURE__ */ jsx("b", {
+                children: a.who
+              }), /* @__PURE__ */ jsx("em", {
+                children: a.name
+              })]
+            }), /* @__PURE__ */ jsx("button", {
+              className: "acc-out",
+              onClick: () => signOutOne(a.id),
+              children: "\u9000\u51FA"
+            })]
+          }, a.id))]
+        }), /* @__PURE__ */ jsxs("div", {
+          className: "acc-ops",
+          children: [!srcLocal && !!homePluginId && (!(curPlugin == null ? void 0 : curPlugin.actions) || curPlugin.actions.includes("signIn")) && /* @__PURE__ */ jsxs("button", {
+            className: "primary-btn",
+            onClick: async () => {
+              try {
+                await mygoSignIn(homePluginId);
+                setToast("\u767B\u5F55\u6210\u529F");
+                void refreshAccounts();
+                setAccOpen(false);
+              } catch (e) {
+                setErr(String((e == null ? void 0 : e.message) || e));
+              }
+            },
+            children: ["\u626B\u7801\u767B\u5F55 ", (curPlugin == null ? void 0 : curPlugin.name) || ""]
+          }), /* @__PURE__ */ jsx("button", {
+            className: "ghost-btn",
+            onClick: () => {
+              setAccOpen(false);
+              setTab("plugins");
+            },
+            children: "\u53BB\u63D2\u4EF6\u9875\u7BA1\u7406"
+          })]
+        })]
+      })
     })]
   });
 }
@@ -20905,6 +20990,28 @@ html[data-theme='dark'] .plug-kind {
   display:flex;align-items:center;justify-content:center;
 }
 :root[data-theme="light"] .mask,:root[data-theme="retro-brown"] .mask,:root[data-theme="retro-brass"] .mask,:root[data-theme="retro-wine"] .mask,:root[data-theme="mist-blue"] .mask,:root[data-theme="sage-green"] .mask,:root[data-theme="oat-beige"] .mask,:root[data-theme="klein-blue"] .mask,:root[data-theme="tomato-indigo"] .mask{background:rgba(28,32,42,.35)}
+/* 左侧边栏常驻「账号 / 扫码登录」 */
+.dn-foot .dn-acc{position:relative}
+.dn-acc-dot{position:absolute;top:1px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--acc);display:block}
+.acc-sheet{width:352px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 22px 56px rgba(0,0,0,.30);padding:16px 16px 14px;color:var(--txt)}
+.acc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.acc-h h4{font-size:14px;margin:0}
+.acc-x{border:0;background:transparent;color:var(--dim);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+.acc-x:hover{color:var(--txt)}
+.acc-src{font-size:12px;color:var(--dim);margin:0 0 12px}
+.acc-list{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto}
+.acc-empty{font-size:12px;color:var(--dim);padding:14px 0;text-align:center}
+.acc-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--input,var(--panel))}
+.acc-ava{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 26px;
+  background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.acc-txt{min-width:0;flex:1;display:flex;flex-direction:column}
+.acc-txt b{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-txt em{font-style:normal;font-size:11px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-out{border:0;background:transparent;color:var(--dim);font-size:12px;cursor:pointer;padding:4px 6px;border-radius:6px}
+.acc-out:hover{color:var(--heart-on,#e0483d)}
+.acc-ops{display:flex;gap:8px;align-items:center;margin-top:14px;justify-content:flex-end}
+
 .qr-card{
   width:320px;padding:20px;border-radius:14px;
   background:var(--panel);border:1px solid var(--line);

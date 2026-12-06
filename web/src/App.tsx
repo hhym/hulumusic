@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.56'
+const BUILD_TAG = '3.3.57'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -700,6 +700,8 @@ export default function App() {
 
   // 已登录的插件账号：搜一次列出所有，界面上给个登出入口
   const [accounts, setAccounts] = useState<{id: string; name: string; who: string}[]>([])
+  // 左侧边栏常驻的「账号 / 扫码登录」面板
+  const [accOpen, setAccOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -2789,6 +2791,11 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             </div>
 
             <div className="dn-foot">
+              <button className="dn-acc" title="账号 / 扫码登录"
+                      onClick={() => { setAccOpen(true); void refreshAccounts() }}>
+                <Fi n="user" size={14} />
+                {accounts.length > 0 && <i className="dn-acc-dot" />}
+              </button>
               <button title="电台" onClick={() => setTab('radio')}><Fi n="radio" size={14} /></button>
               <button title="插件" onClick={() => setTab('plugins')}><Fi n="package" size={14} /></button>
               <button title="设置" onClick={() => setTab('settings')}><Fi n="settings" size={14} /></button>
@@ -3379,6 +3386,50 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         </div>
       )}
       {signInReq && <SignInModal req={signInReq} onClose={() => setSignInReq(null)} />}
+      {accOpen && (
+        <div className="mask" onClick={() => setAccOpen(false)}>
+          <div className="acc-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="acc-h">
+              <h4>账号</h4>
+              <button className="acc-x" onClick={() => setAccOpen(false)} title="关闭">×</button>
+            </div>
+            <p className="acc-src">
+              {srcLocal ? '当前音源：本地音乐（伪源，不需要登录）' : '当前音源：' + (curPlugin?.name || '未选')}
+            </p>
+
+            <div className="acc-list">
+              {accounts.length === 0 && <div className="acc-empty">还没有登录任何插件账号</div>}
+              {accounts.map((a) => (
+                <div className="acc-row" key={a.id}>
+                  <span className="acc-ava"><Fi n="user" size={13} /></span>
+                  <div className="acc-txt">
+                    <b>{a.who}</b>
+                    <em>{a.name}</em>
+                  </div>
+                  <button className="acc-out" onClick={() => signOutOne(a.id)}>退出</button>
+                </div>
+              ))}
+            </div>
+
+            <div className="acc-ops">
+              {!srcLocal && !!homePluginId &&
+               (!(curPlugin as any)?.actions || (curPlugin as any).actions.includes('signIn')) && (
+                <button className="primary-btn" onClick={async () => {
+                  try {
+                    await mygoSignIn(homePluginId)
+                    setToast('登录成功')
+                    void refreshAccounts()
+                    setAccOpen(false)
+                  } catch (e: any) {
+                    setErr(String(e?.message || e))
+                  }
+                }}>扫码登录 {curPlugin?.name || ''}</button>
+              )}
+              <button className="ghost-btn" onClick={() => { setAccOpen(false); setTab('plugins') }}>去插件页管理</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -774,6 +774,28 @@ html[data-theme='dark'] .plug-kind {
   display:flex;align-items:center;justify-content:center;
 }
 :root[data-theme="light"] .mask,:root[data-theme="retro-brown"] .mask,:root[data-theme="retro-brass"] .mask,:root[data-theme="retro-wine"] .mask,:root[data-theme="mist-blue"] .mask,:root[data-theme="sage-green"] .mask,:root[data-theme="oat-beige"] .mask,:root[data-theme="klein-blue"] .mask,:root[data-theme="tomato-indigo"] .mask{background:rgba(28,32,42,.35)}
+/* 左侧边栏常驻「账号 / 扫码登录」 */
+.dn-foot .dn-acc{position:relative}
+.dn-acc-dot{position:absolute;top:1px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--acc);display:block}
+.acc-sheet{width:352px;max-width:calc(100vw - 32px);background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 22px 56px rgba(0,0,0,.30);padding:16px 16px 14px;color:var(--txt)}
+.acc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.acc-h h4{font-size:14px;margin:0}
+.acc-x{border:0;background:transparent;color:var(--dim);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+.acc-x:hover{color:var(--txt)}
+.acc-src{font-size:12px;color:var(--dim);margin:0 0 12px}
+.acc-list{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto}
+.acc-empty{font-size:12px;color:var(--dim);padding:14px 0;text-align:center}
+.acc-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:var(--input,var(--panel))}
+.acc-ava{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:0 0 26px;
+  background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.acc-txt{min-width:0;flex:1;display:flex;flex-direction:column}
+.acc-txt b{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-txt em{font-style:normal;font-size:11px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc-out{border:0;background:transparent;color:var(--dim);font-size:12px;cursor:pointer;padding:4px 6px;border-radius:6px}
+.acc-out:hover{color:var(--heart-on,#e0483d)}
+.acc-ops{display:flex;gap:8px;align-items:center;margin-top:14px;justify-content:flex-end}
+
 .qr-card{
   width:320px;padding:20px;border-radius:14px;
   background:var(--panel);border:1px solid var(--line);
