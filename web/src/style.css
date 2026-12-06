@@ -538,6 +538,14 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
   position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;
   --np-acc:#7d93ff;--np-track:rgba(255,255,255,.16);--np-fa:#7d93ff;--np-fb:#a06bff;--np-glow:rgba(160,107,255,.26);
   --np-txt:#eef1fa;--np-dim:rgba(224,229,247,.42);--np-bg:#1b2140;
+  /* 播单/次级文字的颜色一律从 --np-txt 混出来，这样换任何主题都跟着变 */
+  --npq-line:color-mix(in srgb, var(--np-txt) 14%, transparent);
+  --npq-hover:color-mix(in srgb, var(--np-txt) 9%, transparent);
+  --npq-chip:color-mix(in srgb, var(--np-txt) 14%, transparent);
+  --npq-num:color-mix(in srgb, var(--np-txt) 45%, transparent);
+  --npq-name:color-mix(in srgb, var(--np-txt) 92%, transparent);
+  --npq-sub:color-mix(in srgb, var(--np-txt) 55%, transparent);
+  --npq-x:color-mix(in srgb, var(--np-txt) 38%, transparent);
   color:var(--np-txt);background:var(--np-bg);overflow:hidden;
   animation:npIn .26s cubic-bezier(.22,.72,.3,1);
 }
@@ -594,26 +602,27 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .np-right{flex:1;min-width:0;position:relative}
 /* 二级页右侧待播清单 */
 .np-queue{width:236px;flex:0 0 auto;display:flex;flex-direction:column;min-height:0;
-  border-left:1px solid rgba(255,255,255,.14);padding-left:22px}
+  border-left:1px solid var(--npq-line,rgba(255,255,255,.14));padding-left:22px}
 .npq-head{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.6px;
-  color:rgba(255,255,255,.62);margin-bottom:12px}
+  color:var(--np-dim);margin-bottom:12px}
 .npq-head em{font-style:normal;font-size:11px;padding:1px 7px;border-radius:999px;
-  background:rgba(255,255,255,.14);color:#fff}
+  background:var(--npq-chip,rgba(255,255,255,.14));color:var(--np-txt)}
 .npq-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;
   padding-right:4px}
 .npq-row{display:flex;align-items:flex-start;gap:10px;padding:7px 8px 7px 4px;border-radius:9px;cursor:pointer;
   transition:background .15s}
-.npq-row:hover{background:rgba(255,255,255,.10)}
-.npq-n{width:14px;flex:0 0 auto;font-size:11px;line-height:18px;color:rgba(255,255,255,.42);text-align:right}
+.npq-row:hover{background:var(--npq-hover,rgba(255,255,255,.10))}
+.npq-row:hover .npq-info b{color:var(--np-txt)}
+.npq-n{width:14px;flex:0 0 auto;font-size:11px;line-height:18px;color:var(--npq-num,rgba(255,255,255,.42));text-align:right}
 .npq-info{min-width:0;flex:1}
-.npq-info b{display:block;font-size:13px;line-height:18px;font-weight:500;color:rgba(255,255,255,.90);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.npq-info em{display:block;font-style:normal;font-size:11px;color:rgba(255,255,255,.5);
+.npq-info b{display:block;font-size:13px;line-height:18px;font-weight:500;color:var(--npq-name,rgba(255,255,255,.9));
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:color .15s}
+.npq-info em{display:block;font-style:normal;font-size:11px;color:var(--npq-sub,rgba(255,255,255,.5));
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
-.npq-x{flex:0 0 auto;align-self:center;border:none;background:transparent;color:rgba(255,255,255,.35);
+.npq-x{flex:0 0 auto;align-self:center;border:none;background:transparent;color:var(--npq-x,rgba(255,255,255,.35));
   font-size:14px;line-height:1;padding:2px 6px;border-radius:6px;cursor:pointer;opacity:0;transition:.15s}
 .npq-row:hover .npq-x{opacity:1}
-.npq-x:hover{background:rgba(255,255,255,.16);color:#fff}
+.npq-x:hover{background:var(--npq-hover,rgba(255,255,255,.16));color:var(--np-txt)}
 @media (max-width:1120px){.np-queue{display:none}}
 .np-lyric-box{position:relative;height:100%;overflow:hidden;
   -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 16%,#000 84%,transparent 100%);
