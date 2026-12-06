@@ -40,7 +40,7 @@ type Settings struct {
 	Version   string `json:"version"`
 }
 
-const appVersion = "3.3.51"
+const appVersion = "3.3.52"
 
 func defaultSettings() Settings {
 	return Settings{
