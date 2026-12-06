@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.57'
+const BUILD_TAG = '3.3.58'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -697,6 +697,24 @@ export default function App() {
     const t = setTimeout(() => setToast(''), 1800)
     return () => clearTimeout(t)
   }, [toast])
+
+  // 图床开关（设置页）切换后：曲库和本地库重取一次原始封面，已入队的补一遍
+  useEffect(() => {
+    const h = () => {
+      call<Track[]>('Library').then((l) => setLib(toArr<Track>(l))).catch(() => {})
+      const app: any = G()
+      if (app?.LocalLibraryHead) {
+        app.LocalLibraryHead(150).then((r: any) => {
+          const scan = Array.isArray(r) ? (r[0] || {}) : (r || {})
+          const tracks = toArr<Track>(scan.tracks)
+          if (tracks.length) setLocalTracks(tracks)
+        }).catch(() => {})
+      }
+      setQueue((prev) => ({...prev, list: prev.list.map((t) => withPoolCover(t))}))
+    }
+    window.addEventListener('hulu-pool-changed', h)
+    return () => window.removeEventListener('hulu-pool-changed', h)
+  }, [])
 
   // 已登录的插件账号：搜一次列出所有，界面上给个登出入口
   const [accounts, setAccounts] = useState<{id: string; name: string; who: string}[]>([])

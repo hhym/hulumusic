@@ -7631,6 +7631,39 @@ const isIconId = (v2) => typeof v2 === "string" && v2 in ICON_SRC;
 function iconSrc(id2) {
   return ICON_SRC[id2] || classic;
 }
+const COVER_POOL_SIZE = 11;
+const POOL_KEY = "hulu-pool";
+let poolEnabled = true;
+try {
+  poolEnabled = localStorage.getItem(POOL_KEY) !== "0";
+} catch {
+}
+function setPoolEnabled(v2) {
+  poolEnabled = v2;
+}
+function isPoolEnabled() {
+  return poolEnabled;
+}
+function fnv1a(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h >>> 0;
+}
+function poolCover(seed) {
+  const idx = fnv1a(seed || "") % COVER_POOL_SIZE + 1;
+  return `/cover/vinyl-${String(idx).padStart(2, "0")}.jpg`;
+}
+function fallbackCover(seed) {
+  return poolEnabled ? poolCover(seed) : "";
+}
+function withPoolCover(t2) {
+  if (!t2 || t2.cover || !poolEnabled)
+    return t2;
+  return { ...t2, cover: poolCover(t2.id || `${t2.name || ""}|${t2.artist || ""}`) };
+}
 var jsxRuntime = { exports: {} };
 var reactJsxRuntime_production_min = {};
 /**
@@ -7703,6 +7736,7 @@ function SettingsPage({
   const [err, setErr] = react.exports.useState("");
   const [loading, setLoading] = react.exports.useState(true);
   const [activePlugins, setActivePlugins] = react.exports.useState([]);
+  const [poolOn, setPoolOn] = react.exports.useState(() => isPoolEnabled());
   const [ff2, setFF] = react.exports.useState(null);
   const [ffBusy, setFFBusy] = react.exports.useState(false);
   const [ffDl, setFFDl] = react.exports.useState(null);
@@ -8092,6 +8126,27 @@ function SettingsPage({
           onClick: () => patch({
             showLyric: !s.showLyric
           }),
+          children: /* @__PURE__ */ jsx("i", {})
+        })]
+      }), /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u7A7A\u5C01\u9762\u7528\u5185\u7F6E\u9ED1\u80F6"
+        }), /* @__PURE__ */ jsx("button", {
+          className: "switch" + (poolOn ? " on" : ""),
+          title: "\u63D2\u4EF6 / \u7535\u53F0 / \u672C\u5730\u6587\u4EF6\u6CA1\u7ED9\u5C01\u9762\u65F6\uFF0C\u6309\u66F2\u76EE id \u914D\u4E00\u5F20\u5185\u7F6E\u9ED1\u80F6\u56FE\uFF0C\u5F00\u5173\u53EA\u5F71\u54CD\u6CA1\u6709\u5C01\u9762\u7684\u6761\u76EE",
+          onClick: () => {
+            const v2 = !poolOn;
+            setPoolOn(v2);
+            setPoolEnabled(v2);
+            try {
+              localStorage.setItem("hulu-pool", v2 ? "1" : "0");
+            } catch {
+            }
+            window.dispatchEvent(new CustomEvent("hulu-pool-changed", {
+              detail: v2
+            }));
+          },
           children: /* @__PURE__ */ jsx("i", {})
         })]
       })]
@@ -14366,33 +14421,6 @@ function withTimeout(p2, ms, label = "", signal) {
       signal.removeEventListener("abort", onAbort);
   });
 }
-const COVER_POOL_SIZE = 11;
-const POOL_KEY = "hulu-pool";
-let poolEnabled = true;
-try {
-  poolEnabled = localStorage.getItem(POOL_KEY) !== "0";
-} catch {
-}
-function fnv1a(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h >>> 0;
-}
-function poolCover(seed) {
-  const idx = fnv1a(seed || "") % COVER_POOL_SIZE + 1;
-  return `/cover/vinyl-${String(idx).padStart(2, "0")}.jpg`;
-}
-function fallbackCover(seed) {
-  return poolEnabled ? poolCover(seed) : "";
-}
-function withPoolCover(t2) {
-  if (!t2 || t2.cover || !poolEnabled)
-    return t2;
-  return { ...t2, cover: poolCover(t2.id || `${t2.name || ""}|${t2.artist || ""}`) };
-}
 const REAL_HINT = "\uFF08\u53EF\u5728\u8BBE\u7F6E\u2192\u8F6C\u7801\u91CC\u4E0B\u8F7D\u5B8C\u6574\u7248 ffmpeg\uFF0C\u6216\u6362\u4E2A\u97F3\u6E90\uFF09";
 function msgOf(e) {
   const m2 = e == null ? void 0 : e.message;
@@ -14986,7 +15014,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.57";
+const BUILD_TAG = "3.3.58";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -15614,6 +15642,28 @@ function App() {
     const t2 = setTimeout(() => setToast(""), 1800);
     return () => clearTimeout(t2);
   }, [toast]);
+  react.exports.useEffect(() => {
+    const h = () => {
+      call("Library").then((l2) => setLib(toArr(l2))).catch(() => {
+      });
+      const app = G();
+      if (app == null ? void 0 : app.LocalLibraryHead) {
+        app.LocalLibraryHead(150).then((r2) => {
+          const scan = Array.isArray(r2) ? r2[0] || {} : r2 || {};
+          const tracks = toArr(scan.tracks);
+          if (tracks.length)
+            setLocalTracks(tracks);
+        }).catch(() => {
+        });
+      }
+      setQueue((prev) => ({
+        ...prev,
+        list: prev.list.map((t2) => withPoolCover(t2))
+      }));
+    };
+    window.addEventListener("hulu-pool-changed", h);
+    return () => window.removeEventListener("hulu-pool-changed", h);
+  }, []);
   const [accounts, setAccounts] = react.exports.useState([]);
   const [accOpen, setAccOpen] = react.exports.useState(false);
   react.exports.useEffect(() => {

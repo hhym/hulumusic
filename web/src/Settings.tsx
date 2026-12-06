@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {type Theme} from './theme'
 import {ICON_SRC, ICON_LABEL, ICON_TOP, ICON_THEME_KEYS} from './icons'
+import {isPoolEnabled, setPoolEnabled} from './player/coverPool'
 
 type Settings = {
   theme: string
@@ -57,6 +58,8 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   const [activePlugins, setActivePlugins] = useState<any[]>([])
+  // 内置图床（空封面兜底）：跟主题一样存 localStorage，改完立刻通知界面重取封面
+  const [poolOn, setPoolOn] = useState(() => isPoolEnabled())
   // 转码（FFmpeg）：内置版只能解 AAC/MP3，ALAC/APE/HE-AAC 要靠完整版
   const [ff, setFF] = useState<any>(null)
   const [ffBusy, setFFBusy] = useState(false)
@@ -306,6 +309,20 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
         <div className="set-row">
           <label>播放条显示歌词</label>
           <button className={'switch' + (s.showLyric ? ' on' : '')} onClick={() => patch({ showLyric: !s.showLyric })}>
+            <i />
+          </button>
+        </div>
+        <div className="set-row">
+          <label>空封面用内置黑胶</label>
+          <button className={'switch' + (poolOn ? ' on' : '')}
+                  title="插件 / 电台 / 本地文件没给封面时，按曲目 id 配一张内置黑胶图，开关只影响没有封面的条目"
+                  onClick={() => {
+                    const v = !poolOn
+                    setPoolOn(v)
+                    setPoolEnabled(v)
+                    try { localStorage.setItem('hulu-pool', v ? '1' : '0') } catch { /* 忽略 */ }
+                    window.dispatchEvent(new CustomEvent('hulu-pool-changed', {detail: v}))
+                  }}>
             <i />
           </button>
         </div>
