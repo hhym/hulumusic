@@ -14903,7 +14903,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.4";
+const BUILD_TAG = "3.3.5";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -21792,7 +21792,11 @@ html[data-theme='dark'] .plug-kind {
 .dn-plist button.on{background:var(--sel);font-weight:600}
 .dn-pl-cover{width:26px;height:26px;flex:0 0 26px;border-radius:5px;background:var(--cover) center/cover no-repeat;
   display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--dim)}
-.dn-pl-name{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn-pl-name{flex:1;min-width:0;font-size:12px;line-height:1.35;
+  white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
+/* 歌单行里名字变两行后，封面和计数仍居中对齐，行高跟着长一点 */
+.dn-pl{align-items:center}
+.dn-pl .dn-pl-cover{flex:0 0 auto}
 .dn-plist em{font-style:normal;font-size:10.5px;color:var(--dim)}
 .dn-empty{padding:6px 10px;font-size:11px;line-height:1.6;color:var(--dim)}
 /* 自建歌单：条目 + hover 出现的删除、行内新建 */
