@@ -14903,7 +14903,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.5";
+const BUILD_TAG = "3.3.51";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -22067,7 +22067,8 @@ body.qq-owned .mini-card{ cursor: default }
 .home-cover{width:148px;height:148px;border-radius:12px;background:var(--cover) center/cover no-repeat;
   display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:22px;
   border:1px solid var(--line);transition:transform .16s,border-color .16s}
-.home-name{font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-name{font-size:13px;line-height:1.35;color:var(--txt);
+  white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;word-break:break-word}
 .home-artist{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .home-detail-h{display:flex;align-items:center;gap:10px}
 .home-detail-h h3{margin:0;font-size:15px;font-weight:600}
