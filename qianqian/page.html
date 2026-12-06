@@ -14843,6 +14843,41 @@ const START_PARAMS = (() => {
 })();
 const OWNED_WIN = START_PARAMS.get("windowed") === "1";
 const START_MINI = START_PARAMS.get("mini") === "1";
+function StationBubble({
+  src,
+  seed,
+  className,
+  icon
+}) {
+  const [badSrc, setBadSrc] = react.exports.useState(false);
+  const [badPool, setBadPool] = react.exports.useState(false);
+  const real = src && !badSrc ? src : "";
+  const pool = real ? "" : coverFor("station:" + seed);
+  const show = real || (badPool ? "" : pool);
+  return /* @__PURE__ */ jsxs("div", {
+    className,
+    style: show ? {
+      backgroundImage: `url("${show}")`
+    } : void 0,
+    children: [real ? /* @__PURE__ */ jsx("img", {
+      src: real,
+      alt: "",
+      loading: "lazy",
+      style: {
+        display: "none"
+      },
+      onError: () => setBadSrc(true)
+    }) : null, !real && pool && !badPool ? /* @__PURE__ */ jsx("img", {
+      src: pool,
+      alt: "",
+      loading: "lazy",
+      style: {
+        display: "none"
+      },
+      onError: () => setBadPool(true)
+    }) : null, show ? null : icon]
+  });
+}
 function markOwnedWin() {
   if (!OWNED_WIN)
     return;
@@ -15027,7 +15062,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.61";
+const BUILD_TAG = "3.3.62";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -17320,7 +17355,7 @@ function App() {
         name: s.name,
         artist: s.desc || "",
         album: s.region || "",
-        cover: s.logo || "",
+        cover: s.logo || coverFor("station:" + s.id),
         duration: 0,
         source: "radio"
       });
@@ -17331,13 +17366,31 @@ function App() {
     className: "radio-wrap",
     children: [/* @__PURE__ */ jsxs("div", {
       className: "rd-hero",
-      children: [/* @__PURE__ */ jsx("div", {
-        className: "rd-hero-art" + (srcLocal && (selStation == null ? void 0 : selStation.logo) ? " has-img" : ""),
+      children: [srcLocal && selStation ? /* @__PURE__ */ jsx(StationBubble, {
+        src: selStation.logo,
+        seed: selStation.id,
+        className: "rd-hero-art has-img",
+        icon: /* @__PURE__ */ jsxs("svg", {
+          viewBox: "0 0 24 24",
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: "1.4",
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          children: [/* @__PURE__ */ jsx("circle", {
+            cx: "12",
+            cy: "12",
+            r: "2.2"
+          }), /* @__PURE__ */ jsx("path", {
+            d: "M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6"
+          }), /* @__PURE__ */ jsx("path", {
+            d: "M5.4 18.6a9.4 9.4 0 0 1 0-13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2"
+          })]
+        })
+      }) : /* @__PURE__ */ jsx("div", {
+        className: "rd-hero-art",
         "aria-hidden": "true",
-        style: srcLocal && (selStation == null ? void 0 : selStation.logo) ? {
-          backgroundImage: `url(${selStation.logo})`
-        } : void 0,
-        children: srcLocal && (selStation == null ? void 0 : selStation.logo) ? "" : /* @__PURE__ */ jsxs("svg", {
+        children: /* @__PURE__ */ jsxs("svg", {
           viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
@@ -17449,12 +17502,11 @@ function App() {
           }
         },
         title: srcLocal ? "\u9009\u4E2D\uFF1A" + s.name + "\uFF08\u53CC\u51FB\u76F4\u63A5\u6536\u542C\uFF09" : "\u6536\u542C\uFF1A" + s.name,
-        children: [/* @__PURE__ */ jsx("div", {
+        children: [/* @__PURE__ */ jsx(StationBubble, {
+          src: s.logo,
+          seed: s.id,
           className: "st-logo",
-          style: s.logo ? {
-            backgroundImage: `url(${s.logo})`
-          } : void 0,
-          children: s.logo ? "" : /* @__PURE__ */ jsxs("svg", {
+          icon: /* @__PURE__ */ jsxs("svg", {
             viewBox: "0 0 24 24",
             fill: "none",
             stroke: "currentColor",

@@ -53,6 +53,25 @@ const START_MINI = START_PARAMS.get('mini') === '1'
 
 // 附带窗口里迷你卡的拖动交给 mygo 的 --app-region，不再自己算鼠标位移：
 // 那样才不会把拖动消息打到别的窗口上去。
+// 电台台标：很多台表的 logo 是第三方 CDN，直连常被拦 / 404，界面上就只剩一个灰圆。
+// 做法是用 <img loading="lazy"> 真加载一次（不进视口不发请求），加载失败就换成
+// 内置图床那张（按台 id 稳定哈希）；图床关掉、或图床本身也取不到时，才退回收音机图标。
+function StationBubble({src, seed, className, icon}: {src?: string; seed: string; className: string; icon: JSX.Element}) {
+  const [badSrc, setBadSrc] = useState(false)   // 原图挂了
+  const [badPool, setBadPool] = useState(false) // 图床那张也挂了
+  const real = src && !badSrc ? src : ''
+  const pool = real ? '' : coverFor('station:' + seed)
+  const show = real || (badPool ? '' : pool)
+  return (
+    <div className={className} style={show ? {backgroundImage: `url("${show}")`} : undefined}>
+      {real ? <img src={real} alt="" loading="lazy" style={{display: 'none'}} onError={() => setBadSrc(true)} /> : null}
+      {!real && pool && !badPool
+        ? <img src={pool} alt="" loading="lazy" style={{display: 'none'}} onError={() => setBadPool(true)} /> : null}
+      {show ? null : icon}
+    </div>
+  )
+}
+
 function markOwnedWin() {
   if (!OWNED_WIN) return
   const go = () => document.body.classList.add('qq-owned')
@@ -191,7 +210,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.61'
+const BUILD_TAG = '3.3.62'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2057,7 +2076,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
 
   // 点台即听：本地源直接起播云台地址，插件源走插件的 stations() 取曲
   const startStation = (s: any) => {
-    if (srcLocal) play({id: s.id, name: s.name, artist: s.desc || '', album: s.region || '', cover: s.logo || '', duration: 0, source: 'radio'})
+    if (srcLocal) play({id: s.id, name: s.name, artist: s.desc || '', album: s.region || '',
+      cover: s.logo || coverFor('station:' + s.id), duration: 0, source: 'radio'})
     else void startPlStation(s)
   }
 
@@ -2065,18 +2085,26 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
   const radioBody = (
         <div className="radio-wrap">
           <div className="rd-hero">
-            <div className={'rd-hero-art' + (srcLocal && selStation?.logo ? ' has-img' : '')}
-                 aria-hidden="true"
-                 style={srcLocal && selStation?.logo ? {backgroundImage: `url(${selStation.logo})`} : undefined}>
-              {srcLocal && selStation?.logo ? '' : (
+            {srcLocal && selStation ? (
+              <StationBubble src={selStation.logo} seed={selStation.id} className="rd-hero-art has-img"
+                icon={
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4"
+                       strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="2.2" />
+                    <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" />
+                    <path d="M5.4 18.6a9.4 9.4 0 0 1 0-13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2" />
+                  </svg>
+                } />
+            ) : (
+              <div className="rd-hero-art" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4"
                      strokeLinecap="round" strokeLinejoin="round">
                   <circle cx="12" cy="12" r="2.2" />
                   <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" />
                   <path d="M5.4 18.6a9.4 9.4 0 0 1 0-13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2" />
                 </svg>
-              )}
-            </div>
+              </div>
+            )}
             <div className="rd-hero-info">
               <span className="rd-hero-kicker">
                 {srcLocal
@@ -2135,16 +2163,15 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                     onClick={() => { if (srcLocal) setRadioSel(s.id); else startStation(s) }}
                     onDoubleClick={() => { if (srcLocal) { setRadioSel(s.id); startStation(s) } }}
                     title={srcLocal ? '选中：' + s.name + '（双击直接收听）' : '收听：' + s.name}>
-              <div className="st-logo" style={s.logo ? {backgroundImage: `url(${s.logo})`} : undefined}>
-                {s.logo ? '' : (
+              <StationBubble src={s.logo} seed={s.id} className="st-logo"
+                icon={
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
                        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <circle cx="12" cy="12" r="2" />
                     <path d="M8.6 15.4a4.8 4.8 0 0 1 0-6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8" />
                     <path d="M6 18a8.4 8.4 0 0 1 0-12M18 6a8.4 8.4 0 0 1 0 12" />
                   </svg>
-                )}
-              </div>
+                } />
               <div className="st-info">
                 <div className="st-name">{s.name}</div>
                 <div className="st-desc">{s.desc}</div>
