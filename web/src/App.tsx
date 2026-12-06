@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.3'
+const BUILD_TAG = '3.3.4'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2647,6 +2647,12 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                       onClick={() => { if (srcLocal) { setLocalFilter(null); setLocalSub('liked'); setTab('local') } else openLib('') }}>
                 <span className="dn-ico"><Fi n="heart" size={14} /></span><span className="dn-lab">喜欢</span><em>{srcLocal ? localFav.length : lib.length}</em>
               </button>
+              {/* 听书走内置播客源（后端 PodcastSearch / PodcastEpisodes），跟插件无关 */}
+              {srcLocal && (
+                <button className={tab === 'podcast' ? 'on' : ''} onClick={() => setTab('podcast')}>
+                  <span className="dn-ico"><Fi n="book-open" size={14} /></span><span className="dn-lab">听书</span>
+                </button>
+              )}
                 </>
               )}
             </nav>
@@ -2747,7 +2753,6 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
 
             <div className="dn-foot">
               <button title="电台" onClick={() => setTab('radio')}><Fi n="radio" size={14} /></button>
-              <button title="听书" onClick={() => setTab('podcast')}><Fi n="book-open" size={14} /></button>
               <button title="插件" onClick={() => setTab('plugins')}><Fi n="package" size={14} /></button>
               <button title="设置" onClick={() => setTab('settings')}><Fi n="settings" size={14} /></button>
               <button className="dn-theme" onClick={() => pickTheme(NEXT_THEME[theme])} title={'主题：' + THEME_LABEL[theme]}>{THEME_ICON[theme]}</button>
