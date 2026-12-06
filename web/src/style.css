@@ -405,6 +405,8 @@ nav button.on{background:var(--sel);color:var(--txt)}
 .rd-hero-art{width:112px;height:112px;flex:0 0 112px;border-radius:18px;display:flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.10);color:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.12)}
 .rd-hero-art svg{width:56px;height:56px}
+/* 选中电台后头图直接放台标 */
+.rd-hero-art.has-img{background-size:cover;background-position:center;border-color:rgba(255,255,255,.22)}
 .rd-hero-info{min-width:0;display:flex;flex-direction:column;gap:6px}
 .rd-hero-kicker{display:inline-flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.4px;color:rgba(255,255,255,.72)}
 .rd-hero-kicker::before{content:'';width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor;opacity:.8}
@@ -435,6 +437,10 @@ nav button.on{background:var(--sel);color:var(--txt)}
   border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--txt);text-align:left;overflow:hidden;
   transition:border-color .16s,transform .16s,box-shadow .16s}
 .station:hover{border-color:var(--acc);transform:translateY(-2px);box-shadow:0 10px 24px -18px rgba(0,0,0,.5)}
+/* 本地电台的「已选取」状态：主题色描边 + 淡底，右边常驻 ✓ */
+.station.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel));box-shadow:0 0 0 1px var(--acc) inset}
+.station.on .st-play{opacity:1;transform:translateY(-50%) scale(1);font-size:10px}
+.station.on .st-region{opacity:0}
 .st-logo{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   color:color-mix(in srgb,var(--acc) 80%,#888);
   background-color:var(--cover);background-position:center;background-size:cover;background-repeat:no-repeat;

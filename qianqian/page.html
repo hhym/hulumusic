@@ -15027,7 +15027,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.60";
+const BUILD_TAG = "3.3.61";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -15259,6 +15259,7 @@ function App() {
   const [plStationBusy, setPlStationBusy] = react.exports.useState(false);
   const [radioQ, setRadioQ] = react.exports.useState("");
   const [radioRegion, setRadioRegion] = react.exports.useState("");
+  const [radioSel, setRadioSel] = react.exports.useState("");
   const [recInfo, setRecInfo] = react.exports.useState({
     recording: false
   });
@@ -17311,6 +17312,7 @@ function App() {
     const t2 = n2 || 0;
     return `${String(Math.floor(t2 / 60)).padStart(2, "0")}:${String(t2 % 60).padStart(2, "0")}`;
   };
+  const selStation = !srcLocal ? null : stations.find((s) => s.id === radioSel) || null;
   const startStation = (s) => {
     if (srcLocal)
       play({
@@ -17330,9 +17332,12 @@ function App() {
     children: [/* @__PURE__ */ jsxs("div", {
       className: "rd-hero",
       children: [/* @__PURE__ */ jsx("div", {
-        className: "rd-hero-art",
+        className: "rd-hero-art" + (srcLocal && (selStation == null ? void 0 : selStation.logo) ? " has-img" : ""),
         "aria-hidden": "true",
-        children: /* @__PURE__ */ jsxs("svg", {
+        style: srcLocal && (selStation == null ? void 0 : selStation.logo) ? {
+          backgroundImage: `url(${selStation.logo})`
+        } : void 0,
+        children: srcLocal && (selStation == null ? void 0 : selStation.logo) ? "" : /* @__PURE__ */ jsxs("svg", {
           viewBox: "0 0 24 24",
           fill: "none",
           stroke: "currentColor",
@@ -17353,15 +17358,21 @@ function App() {
         className: "rd-hero-info",
         children: [/* @__PURE__ */ jsx("span", {
           className: "rd-hero-kicker",
-          children: "\u79C1\u4EBA\u7535\u53F0"
+          children: srcLocal ? selStation ? "\u5DF2\u9009\u7535\u53F0" + (selStation.region ? " \xB7 " + selStation.region : "") : "\u79C1\u4EBA\u7535\u53F0" : "\u79C1\u4EBA\u7535\u53F0"
         }), /* @__PURE__ */ jsx("h2", {
-          children: "\u542C\u89C1\u66F4\u591A\u597D\u97F3\u4E50"
+          children: srcLocal && selStation ? selStation.name : "\u542C\u89C1\u66F4\u591A\u597D\u97F3\u4E50"
         }), /* @__PURE__ */ jsx("p", {
-          children: radioList.length ? srcLocal ? "\u4E91\u7AEF\u53F0\u8868\u91CC\u6311\u4E00\u53F0\uFF0C\u968F\u673A\u5F00\u573A\u6C38\u8FDC\u4E0D\u4F1A\u91CD\u590D\u592A\u4E45" : "\u6765\u81EA\u5F53\u524D\u63D2\u4EF6\u7684\u7535\u53F0\uFF0C\u70B9\u4E00\u4E0B\u5C31\u5F00\u59CB\u64AD" : "\u53F0\u8868\u8FD8\u5728\u8DEF\u4E0A\uFF0C\u5148\u5237\u65B0\u4E00\u4E0B"
+          children: radioList.length ? srcLocal ? selStation ? selStation.desc || "\u70B9\u4E0B\u9762\u7684\u53F0\u53EF\u4EE5\u6362\u4E00\u53F0\uFF0C\u518D\u6309\u300C\u5F00\u59CB\u6536\u542C\u300D" : "\u4E0B\u9762 " + radioList.length + " \u4E2A\u53F0\uFF0C\u5148\u9009\u4E00\u53F0\uFF0C\u518D\u70B9\u300C\u5F00\u59CB\u6536\u542C\u300D" : "\u6765\u81EA\u5F53\u524D\u63D2\u4EF6\u7684\u7535\u53F0\uFF0C\u70B9\u4E00\u4E0B\u5C31\u5F00\u59CB\u64AD" : "\u53F0\u8868\u8FD8\u5728\u8DEF\u4E0A\uFF0C\u5148\u5237\u65B0\u4E00\u4E0B"
         }), /* @__PURE__ */ jsxs("button", {
           className: "rd-hero-play",
           disabled: !radioList.length,
           onClick: () => {
+            if (srcLocal) {
+              const s2 = selStation || radioList[Math.floor(Math.random() * radioList.length)];
+              if (s2)
+                startStation(s2);
+              return;
+            }
             const list2 = radioList;
             const s = list2[Math.floor(Math.random() * list2.length)];
             if (s)
@@ -17424,9 +17435,20 @@ function App() {
     }), /* @__PURE__ */ jsxs("div", {
       className: "grid",
       children: [radioList.map((s) => /* @__PURE__ */ jsxs("button", {
-        className: "station",
-        onClick: () => startStation(s),
-        title: "\u6536\u542C\uFF1A" + s.name,
+        className: "station" + (srcLocal && radioSel === s.id ? " on" : ""),
+        onClick: () => {
+          if (srcLocal)
+            setRadioSel(s.id);
+          else
+            startStation(s);
+        },
+        onDoubleClick: () => {
+          if (srcLocal) {
+            setRadioSel(s.id);
+            startStation(s);
+          }
+        },
+        title: srcLocal ? "\u9009\u4E2D\uFF1A" + s.name + "\uFF08\u53CC\u51FB\u76F4\u63A5\u6536\u542C\uFF09" : "\u6536\u542C\uFF1A" + s.name,
         children: [/* @__PURE__ */ jsx("div", {
           className: "st-logo",
           style: s.logo ? {
@@ -17462,7 +17484,7 @@ function App() {
         }), /* @__PURE__ */ jsx("span", {
           className: "st-play",
           "aria-hidden": "true",
-          children: "\u25B6"
+          children: srcLocal ? radioSel === s.id ? "\u2713" : "\u25B6" : "\u25B6"
         }), !!s.region && /* @__PURE__ */ jsx("span", {
           className: "st-region",
           children: s.region
@@ -20729,6 +20751,8 @@ nav button.on{background:var(--sel);color:var(--txt)}
 .rd-hero-art{width:112px;height:112px;flex:0 0 112px;border-radius:18px;display:flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.10);color:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.12)}
 .rd-hero-art svg{width:56px;height:56px}
+/* 选中电台后头图直接放台标 */
+.rd-hero-art.has-img{background-size:cover;background-position:center;border-color:rgba(255,255,255,.22)}
 .rd-hero-info{min-width:0;display:flex;flex-direction:column;gap:6px}
 .rd-hero-kicker{display:inline-flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.4px;color:rgba(255,255,255,.72)}
 .rd-hero-kicker::before{content:'';width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor;opacity:.8}
@@ -20759,6 +20783,10 @@ nav button.on{background:var(--sel);color:var(--txt)}
   border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--txt);text-align:left;overflow:hidden;
   transition:border-color .16s,transform .16s,box-shadow .16s}
 .station:hover{border-color:var(--acc);transform:translateY(-2px);box-shadow:0 10px 24px -18px rgba(0,0,0,.5)}
+/* 本地电台的「已选取」状态：主题色描边 + 淡底，右边常驻 ✓ */
+.station.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel));box-shadow:0 0 0 1px var(--acc) inset}
+.station.on .st-play{opacity:1;transform:translateY(-50%) scale(1);font-size:10px}
+.station.on .st-region{opacity:0}
 .st-logo{width:52px;height:52px;flex:0 0 52px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   color:color-mix(in srgb,var(--acc) 80%,#888);
   background-color:var(--cover);background-position:center;background-size:cover;background-repeat:no-repeat;

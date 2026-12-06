@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.60'
+const BUILD_TAG = '3.3.61'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -385,6 +385,8 @@ export default function App() {
   const [plStationBusy, setPlStationBusy] = useState(false)
   const [radioQ, setRadioQ] = useState('')
   const [radioRegion, setRadioRegion] = useState('')
+  // 本地音乐·电台：900 多台不点开就直接播，先「选取」一台，头图跟着换，再点「开始收听」
+  const [radioSel, setRadioSel] = useState('')
   const [recInfo, setRecInfo] = useState<any>({ recording: false })
   const [stationBusy, setStationBusy] = useState(false)
 
@@ -2049,6 +2051,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
   }
 
+  // 本地电台当前选中的那一台（搜索筛掉了也还在，头图不会突然空掉）
+  const selStation: any = !srcLocal ? null
+    : (stations as any[]).find((s: any) => s.id === radioSel) || null
+
   // 点台即听：本地源直接起播云台地址，插件源走插件的 stations() 取曲
   const startStation = (s: any) => {
     if (srcLocal) play({id: s.id, name: s.name, artist: s.desc || '', album: s.region || '', cover: s.logo || '', duration: 0, source: 'radio'})
@@ -2059,22 +2065,37 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
   const radioBody = (
         <div className="radio-wrap">
           <div className="rd-hero">
-            <div className="rd-hero-art" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4"
-                   strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="2.2" />
-                <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" />
-                <path d="M5.4 18.6a9.4 9.4 0 0 1 0-13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2" />
-              </svg>
+            <div className={'rd-hero-art' + (srcLocal && selStation?.logo ? ' has-img' : '')}
+                 aria-hidden="true"
+                 style={srcLocal && selStation?.logo ? {backgroundImage: `url(${selStation.logo})`} : undefined}>
+              {srcLocal && selStation?.logo ? '' : (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4"
+                     strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="2.2" />
+                  <path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6" />
+                  <path d="M5.4 18.6a9.4 9.4 0 0 1 0-13.2M18.6 5.4a9.4 9.4 0 0 1 0 13.2" />
+                </svg>
+              )}
             </div>
             <div className="rd-hero-info">
-              <span className="rd-hero-kicker">私人电台</span>
-              <h2>听见更多好音乐</h2>
+              <span className="rd-hero-kicker">
+                {srcLocal
+                  ? (selStation ? '已选电台' + (selStation.region ? ' · ' + selStation.region : '') : '私人电台')
+                  : '私人电台'}
+              </span>
+              <h2>{srcLocal && selStation ? selStation.name : '听见更多好音乐'}</h2>
               <p>{radioList.length
-                ? (srcLocal ? '云端台表里挑一台，随机开场永远不会重复太久' : '来自当前插件的电台，点一下就开始播')
+                ? (srcLocal
+                    ? (selStation ? (selStation.desc || '点下面的台可以换一台，再按「开始收听」') : '下面 ' + radioList.length + ' 个台，先选一台，再点「开始收听」')
+                    : '来自当前插件的电台，点一下就开始播')
                 : '台表还在路上，先刷新一下'}</p>
               <button className="rd-hero-play" disabled={!radioList.length}
                       onClick={() => {
+                        if (srcLocal) {
+                          const s: any = selStation || radioList[Math.floor(Math.random() * radioList.length)]
+                          if (s) startStation(s)
+                          return
+                        }
                         const list = radioList
                         const s = list[Math.floor(Math.random() * list.length)]
                         if (s) startStation(s)
@@ -2110,7 +2131,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           )}
           <div className="grid">
           {radioList.map((s) => (
-            <button key={s.id} className="station" onClick={() => startStation(s)} title={'收听：' + s.name}>
+            <button key={s.id} className={'station' + (srcLocal && radioSel === s.id ? ' on' : '')}
+                    onClick={() => { if (srcLocal) setRadioSel(s.id); else startStation(s) }}
+                    onDoubleClick={() => { if (srcLocal) { setRadioSel(s.id); startStation(s) } }}
+                    title={srcLocal ? '选中：' + s.name + '（双击直接收听）' : '收听：' + s.name}>
               <div className="st-logo" style={s.logo ? {backgroundImage: `url(${s.logo})`} : undefined}>
                 {s.logo ? '' : (
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
@@ -2125,7 +2149,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 <div className="st-name">{s.name}</div>
                 <div className="st-desc">{s.desc}</div>
               </div>
-              <span className="st-play" aria-hidden="true">▶</span>
+              <span className="st-play" aria-hidden="true">{srcLocal ? (radioSel === s.id ? '✓' : '▶') : '▶'}</span>
               {!!s.region && <span className="st-region">{s.region}</span>}
             </button>
           ))}
