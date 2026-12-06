@@ -11246,9 +11246,20 @@ function NowPlaying(p2) {
         className: "np-back",
         onClick: p2.onClose,
         title: "\u8FD4\u56DE (Esc)",
-        children: /* @__PURE__ */ jsx("span", {
+        "aria-label": "\u8FD4\u56DE",
+        children: /* @__PURE__ */ jsx("svg", {
+          viewBox: "0 0 24 24",
+          width: "26",
+          height: "26",
           "aria-hidden": "true",
-          children: "\u{1F53B}"
+          children: /* @__PURE__ */ jsx("path", {
+            d: "M5 9l7 7 7-7",
+            fill: "none",
+            stroke: "currentColor",
+            strokeWidth: "1.6",
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          })
         })
       }), /* @__PURE__ */ jsxs("div", {
         className: "np-crumb",
@@ -14894,7 +14905,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.53";
+const BUILD_TAG = "3.3.54";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -20537,12 +20548,13 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
   color:var(--np-txt)!important;opacity:.55;cursor:pointer;display:flex;align-items:center;justify-content:center;
   font-size:15px;line-height:1;padding:0;transition:opacity .16s,transform .16s}
 /* 返回按钮：最上面正中、完全透明，只有一个 🔻 三角，悬停稍微变亮 */
-.np-back{position:absolute;left:50%;top:-2px;transform:translateX(-50%);width:44px;height:32px;
+.np-back{position:absolute;left:50%;top:8px;transform:translateX(-50%);width:64px;height:26px;
   border:0!important;background:transparent!important;box-shadow:none!important;outline:none;
-  color:var(--np-txt,#fff)!important;opacity:.55;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  font-size:15px;line-height:1;padding:0;transition:opacity .16s,transform .16s;-webkit-appearance:none}
-.np-back span{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
-.np-back:hover{opacity:1;transform:translateX(-50%) translateY(-1px);background:transparent!important}
+  color:var(--np-dim,#9aa3bd)!important;opacity:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  padding:0;transition:color .16s,-webkit-text-fill-color .16s;-webkit-appearance:none}
+.np-back svg{display:block;transition:transform .16s,opacity .16s;opacity:.85}
+.np-back:hover{background:transparent!important;color:var(--np-txt)!important}
+.np-back:hover svg{transform:translateY(1px);opacity:1}
 .np-back:focus{outline:none;background:transparent!important}
 .np-crumb{display:flex;flex-direction:column;gap:2px;min-width:0}
 .np-label{font-size:10px;letter-spacing:1.6px;color:var(--np-dim)}

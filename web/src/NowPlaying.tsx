@@ -61,9 +61,12 @@ export default function NowPlaying(p: Props) {
       ) : null}
 
       <header className="np-top">
-        {/* 返回：透明的小三角，放在顶部正中，收歌单/退回上一层都点它 */}
-        <button className="np-back" onClick={p.onClose} title="返回 (Esc)">
-          <span aria-hidden="true">🔻</span>
+        {/* 返回：顶部正中的细箭头（收起正在播放页），与主题文字色联动 */}
+        <button className="np-back" onClick={p.onClose} title="返回 (Esc)" aria-label="返回">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+            <path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="1.6"
+                  strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
         <div className="np-crumb">
           <span className="np-label">NOW PLAYING</span>
