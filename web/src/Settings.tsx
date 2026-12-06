@@ -60,6 +60,12 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
   const [activePlugins, setActivePlugins] = useState<any[]>([])
   // 内置图床（空封面兜底）：跟主题一样存 localStorage，改完立刻通知界面重取封面
   const [poolOn, setPoolOn] = useState(() => isPoolEnabled())
+  // 顶栏 ◎ 或别处改了这个开关，这里跟着亮/灭
+  useEffect(() => {
+    const h = () => setPoolOn(isPoolEnabled())
+    window.addEventListener('hulu-pool-changed', h)
+    return () => window.removeEventListener('hulu-pool-changed', h)
+  }, [])
   // 转码（FFmpeg）：内置版只能解 AAC/MP3，ALAC/APE/HE-AAC 要靠完整版
   const [ff, setFF] = useState<any>(null)
   const [ffBusy, setFFBusy] = useState(false)

@@ -1957,6 +1957,11 @@ html[data-theme='dark'] .plug-kind {
 .dt-round{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:50%;
   background:var(--input);color:var(--dim);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .dt-round:hover{color:var(--acc2);border-color:var(--acc2)}
+.dt-round.on{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--input))}
+/* 顶栏 ◎ 内置图床开关：开=主题色圆环，关=灰 */
+.dt-pool svg{transition:opacity .15s}
+.dt-pool:not(.on){color:var(--dim);opacity:.72}
+.dt-pool.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
 .desk-search{display:flex;gap:6px;flex:0 1 420px;margin-left:6px}
 .desk-search input{flex:1;min-width:0;padding:7px 14px;border:1px solid var(--line);border-radius:16px;
   background:var(--input);color:var(--txt);font-size:12.5px;outline:none}

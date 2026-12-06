@@ -4,6 +4,7 @@
    点专辑或歌单走 album(id) / playlist(id) 换成一整页曲目列表。 */
 
 import {useCallback, useEffect, useRef, useState} from 'react'
+import {fallbackCover} from './player/coverPool'
 import {
   mygoAlbumTracks,
   mygoBrowseView,
@@ -35,6 +36,11 @@ function KindIcon({kind}: {kind: string}) {
   if (kind === 'artist') return <svg {...p}><circle cx="12" cy="9" r="3.4" /><path d="M5.5 19c.7-3.4 3.2-5 6.5-5s5.8 1.6 6.5 5" /></svg>
   if (kind === 'link') return <svg {...p}><path d="M14 5h5v5M19 5l-7 7M9 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3" /></svg>
   return <svg {...p}><path d="M9 18V6.5l9-2V16" /><circle cx="6.6" cy="18" r="2.4" /><circle cx="15.6" cy="16" r="2.4" /></svg>
+}
+
+// 封面规则：原图优先，空封面按 seed 走内置图床；开关关掉时返回空串画类目图标
+function coverOfTrack(cover: string | undefined, seed: string): string {
+  return cover || fallbackCover(seed || '')
 }
 
 function fmt(sec: number) {
@@ -256,8 +262,8 @@ export default function PluginHome({
               <div className="home-row">
                 {sec.tracks.map((t, i) => (
                   <button key={t.id + i} className="home-card track" onClick={() => onPlayItem(cur!.id, cur!.name, sec.tracks, i)}>
-                    <span className="home-cover" style={t.artwork ? {backgroundImage: `url("${t.artwork}")`} : undefined}>
-                      {t.artwork ? '' : <KindIcon kind="track" />}
+                    <span className="home-cover" style={coverOfTrack(t.artwork, t.id || t.title) ? {backgroundImage: `url("${coverOfTrack(t.artwork, t.id || t.title)}")`} : undefined}>
+                      {coverOfTrack(t.artwork, t.id || t.title) ? '' : <KindIcon kind="track" />}
                     </span>
                     <span className="home-name">{t.title}</span>
                     <span className="home-artist">{t.artist}</span>
@@ -266,8 +272,8 @@ export default function PluginHome({
                 {sec.cards.map((c: HomeCard, ci: number) => (
                   <button key={c.kind + ':' + c.id + ':' + ci} className="home-card"
                           onClick={() => openCard(c.kind, c.id)} title={c.name}>
-                    <span className="home-cover" style={c.cover ? {backgroundImage: `url("${c.cover}")`} : undefined}>
-                      {c.cover ? '' : <KindIcon kind={c.kind} />}
+                    <span className="home-cover" style={coverOfTrack(c.cover, c.kind + ':' + (c.id || c.name || '')) ? {backgroundImage: `url("${coverOfTrack(c.cover, c.kind + ':' + (c.id || c.name || ''))}")`} : undefined}>
+                      {coverOfTrack(c.cover, c.kind + ':' + (c.id || c.name || '')) ? '' : <KindIcon kind={c.kind} />}
                     </span>
                     <span className="home-name">{c.name}</span>
                     <span className="home-artist">{c.sub}</span>

@@ -7659,6 +7659,11 @@ function poolCover(seed) {
 function fallbackCover(seed) {
   return poolEnabled ? poolCover(seed) : "";
 }
+function coverFor(seed, cover) {
+  if (cover)
+    return cover;
+  return fallbackCover(seed || "");
+}
 function withPoolCover(t2) {
   if (!t2 || t2.cover || !poolEnabled)
     return t2;
@@ -7737,6 +7742,11 @@ function SettingsPage({
   const [loading, setLoading] = react.exports.useState(true);
   const [activePlugins, setActivePlugins] = react.exports.useState([]);
   const [poolOn, setPoolOn] = react.exports.useState(() => isPoolEnabled());
+  react.exports.useEffect(() => {
+    const h = () => setPoolOn(isPoolEnabled());
+    window.addEventListener("hulu-pool-changed", h);
+    return () => window.removeEventListener("hulu-pool-changed", h);
+  }, []);
   const [ff2, setFF] = react.exports.useState(null);
   const [ffBusy, setFFBusy] = react.exports.useState(false);
   const [ffDl, setFFDl] = react.exports.useState(null);
@@ -13706,6 +13716,9 @@ function KindIcon({
     })]
   });
 }
+function coverOfTrack(cover, seed) {
+  return cover || fallbackCover(seed || "");
+}
 function fmt$1(sec) {
   if (!sec)
     return "";
@@ -13987,10 +14000,10 @@ function PluginHome({
             onClick: () => onPlayItem(cur.id, cur.name, sec.tracks, i),
             children: [/* @__PURE__ */ jsx("span", {
               className: "home-cover",
-              style: t2.artwork ? {
-                backgroundImage: `url("${t2.artwork}")`
+              style: coverOfTrack(t2.artwork, t2.id || t2.title) ? {
+                backgroundImage: `url("${coverOfTrack(t2.artwork, t2.id || t2.title)}")`
               } : void 0,
-              children: t2.artwork ? "" : /* @__PURE__ */ jsx(KindIcon, {
+              children: coverOfTrack(t2.artwork, t2.id || t2.title) ? "" : /* @__PURE__ */ jsx(KindIcon, {
                 kind: "track"
               })
             }), /* @__PURE__ */ jsx("span", {
@@ -14006,10 +14019,10 @@ function PluginHome({
             title: c.name,
             children: [/* @__PURE__ */ jsx("span", {
               className: "home-cover",
-              style: c.cover ? {
-                backgroundImage: `url("${c.cover}")`
+              style: coverOfTrack(c.cover, c.kind + ":" + (c.id || c.name || "")) ? {
+                backgroundImage: `url("${coverOfTrack(c.cover, c.kind + ":" + (c.id || c.name || ""))}")`
               } : void 0,
-              children: c.cover ? "" : /* @__PURE__ */ jsx(KindIcon, {
+              children: coverOfTrack(c.cover, c.kind + ":" + (c.id || c.name || "")) ? "" : /* @__PURE__ */ jsx(KindIcon, {
                 kind: c.kind
               })
             }), /* @__PURE__ */ jsx("span", {
@@ -15014,7 +15027,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.58";
+const BUILD_TAG = "3.3.59";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -15122,7 +15135,6 @@ function navIcon(page, raw) {
   return "search";
 }
 function App() {
-  var _a, _b;
   const [theme, setTheme] = react.exports.useState(() => {
     try {
       const saved = localStorage.getItem("hulu-theme");
@@ -15200,9 +15212,9 @@ function App() {
   const curPlugin = srcLocal ? LOCAL_SRC : enabledPl[plIdx];
   const homePluginId = srcLocal ? "" : (curPlugin == null ? void 0 : curPlugin.id) || "";
   function toggleMaxApp() {
-    var _a2, _b2, _c;
+    var _a, _b, _c;
     const w2 = window;
-    const fn = (_c = (_b2 = (_a2 = w2.go) == null ? void 0 : _a2.main) == null ? void 0 : _b2.App) == null ? void 0 : _c.ToggleMax;
+    const fn = (_c = (_b = (_a = w2.go) == null ? void 0 : _a.main) == null ? void 0 : _b.App) == null ? void 0 : _c.ToggleMax;
     if (typeof fn !== "function")
       return;
     try {
@@ -15450,9 +15462,9 @@ function App() {
     }
   });
   const fitLrcWidth = (on) => {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     try {
-      const app = (_b2 = (_a2 = window.go) == null ? void 0 : _a2.main) == null ? void 0 : _b2.App;
+      const app = (_b = (_a = window.go) == null ? void 0 : _a.main) == null ? void 0 : _b.App;
       if (on) {
         let pw = 1190;
         try {
@@ -15586,11 +15598,11 @@ function App() {
     pos: 0
   });
   react.exports.useEffect(() => {
-    var _a2;
+    var _a;
     const s = loadSession();
     if (!s || !s.track || !s.track.id)
       return;
-    const list2 = (((_a2 = s.queue) == null ? void 0 : _a2.list) || []).map((x2) => withPoolCover(x2));
+    const list2 = (((_a = s.queue) == null ? void 0 : _a.list) || []).map((x2) => withPoolCover(x2));
     if (list2.length)
       setQueue({
         list: list2,
@@ -15642,8 +15654,21 @@ function App() {
     const t2 = setTimeout(() => setToast(""), 1800);
     return () => clearTimeout(t2);
   }, [toast]);
+  const [poolOn, setPoolOn] = react.exports.useState(() => isPoolEnabled());
+  const applyPool = (v2) => {
+    setPoolOn(v2);
+    setPoolEnabled(v2);
+    try {
+      localStorage.setItem("hulu-pool", v2 ? "1" : "0");
+    } catch {
+    }
+    window.dispatchEvent(new CustomEvent("hulu-pool-changed", {
+      detail: v2
+    }));
+  };
   react.exports.useEffect(() => {
     const h = () => {
+      setPoolOn(isPoolEnabled());
       call("Library").then((l2) => setLib(toArr(l2))).catch(() => {
       });
       const app = G();
@@ -15781,10 +15806,10 @@ function App() {
     if (!npOpen)
       return;
     const onKey = (e) => {
-      var _a2;
+      var _a;
       if (e.key === "Escape")
         setNpOpen(false);
-      if (e.key === " " && ((_a2 = e.target) == null ? void 0 : _a2.tagName) !== "INPUT") {
+      if (e.key === " " && ((_a = e.target) == null ? void 0 : _a.tagName) !== "INPUT") {
         e.preventDefault();
         toggle();
       }
@@ -15818,7 +15843,7 @@ function App() {
     }
   }
   async function doSearch() {
-    var _a2, _b2;
+    var _a, _b;
     if (!q2.trim() || loading)
       return;
     if (srcLocal) {
@@ -15845,7 +15870,7 @@ function App() {
         return;
       }
       const cur2 = act.find((p2) => p2.id === homePluginId) || act[0];
-      (_a2 = searchCtl.current) == null ? void 0 : _a2.abort();
+      (_a = searchCtl.current) == null ? void 0 : _a.abort();
       const ctl = new AbortController();
       searchCtl.current = ctl;
       const rs = [await (async () => {
@@ -15900,7 +15925,7 @@ function App() {
         }
       }
       setList(flat);
-      setMeta(flat.length + " \u9996 \xB7 " + (((_b2 = rs[0]) == null ? void 0 : _b2.name) || "\u5F53\u524D\u97F3\u6E90") + " \xB7 " + (Date.now() - t0) + " ms");
+      setMeta(flat.length + " \u9996 \xB7 " + (((_b = rs[0]) == null ? void 0 : _b.name) || "\u5F53\u524D\u97F3\u6E90") + " \xB7 " + (Date.now() - t0) + " ms");
       setNeedLogin(logins);
       if (errs.length)
         setErr(errs.join(" / "));
@@ -15960,10 +15985,10 @@ function App() {
     }
   }
   function startEdgeResize(dir, e) {
-    var _a2, _b2, _c;
+    var _a, _b, _c;
     if (!MYGO_HOST || mini)
       return;
-    (_a2 = e.preventDefault) == null ? void 0 : _a2.call(e);
+    (_a = e.preventDefault) == null ? void 0 : _a.call(e);
     const startX = Number(e.screenX || 0);
     const startW = window.innerWidth;
     let last = 0;
@@ -15988,7 +16013,7 @@ function App() {
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     try {
-      (_c = (_b2 = e.currentTarget).setPointerCapture) == null ? void 0 : _c.call(_b2, e.pointerId);
+      (_c = (_b = e.currentTarget).setPointerCapture) == null ? void 0 : _c.call(_b, e.pointerId);
     } catch {
     }
   }
@@ -16492,7 +16517,7 @@ function App() {
     };
   }, []);
   async function scanLocalDir(dir) {
-    var _a2;
+    var _a;
     const app = G();
     if (!app)
       return;
@@ -16517,7 +16542,7 @@ function App() {
       setLocalInfo(stat);
       if (scan.err)
         setErr(String(scan.err));
-      const dirs = await ((_a2 = app.LocalDirs) == null ? void 0 : _a2.call(app));
+      const dirs = await ((_a = app.LocalDirs) == null ? void 0 : _a.call(app));
       setLocalDirs(Array.isArray(dirs) ? dirs.map(String) : []);
       setTab("local");
     } catch (e) {
@@ -16666,12 +16691,12 @@ function App() {
     }
   }, [curIndex, cur == null ? void 0 : cur.id]);
   react.exports.useEffect(() => {
-    var _a2;
-    (_a2 = eqRef.current) == null ? void 0 : _a2.setGains(eqGains);
+    var _a;
+    (_a = eqRef.current) == null ? void 0 : _a.setGains(eqGains);
   }, [eqGains]);
   react.exports.useEffect(() => {
-    var _a2;
-    (_a2 = eqRef.current) == null ? void 0 : _a2.setPreamp(preamp);
+    var _a;
+    (_a = eqRef.current) == null ? void 0 : _a.setPreamp(preamp);
     try {
       localStorage.setItem("qqjt-eq", JSON.stringify({
         gains: eqGains,
@@ -16685,16 +16710,16 @@ function App() {
       eqRef.current.resume();
   }, [playing]);
   react.exports.useEffect(() => {
-    var _a2;
-    (_a2 = eqRef.current) == null ? void 0 : _a2.setBalance(eqBalance);
+    var _a;
+    (_a = eqRef.current) == null ? void 0 : _a.setBalance(eqBalance);
     try {
       localStorage.setItem("qqjt-eqbal", String(eqBalance));
     } catch {
     }
   }, [eqBalance]);
   react.exports.useEffect(() => {
-    var _a2;
-    (_a2 = eqRef.current) == null ? void 0 : _a2.setSurround(eqSurround);
+    var _a;
+    (_a = eqRef.current) == null ? void 0 : _a.setSurround(eqSurround);
     try {
       localStorage.setItem("qqjt-eqsr", String(eqSurround));
     } catch {
@@ -16721,7 +16746,7 @@ function App() {
     }
   }
   react.exports.useEffect(() => {
-    var _a2;
+    var _a;
     let gone = false;
     const app = G();
     if (!(app == null ? void 0 : app.DeskLrc))
@@ -16752,7 +16777,7 @@ function App() {
       });
       window.addEventListener("focus", sync);
       if (app.SetAlwaysOnTop)
-        setOntop(!!((_a2 = app.IsAlwaysOnTop) == null ? void 0 : _a2.call(app)));
+        setOntop(!!((_a = app.IsAlwaysOnTop) == null ? void 0 : _a.call(app)));
     } catch {
     }
     return () => {
@@ -17649,10 +17674,10 @@ function App() {
           title: a.name,
           children: [/* @__PURE__ */ jsx("span", {
             className: "loc-cover",
-            style: a.cover ? {
-              backgroundImage: `url("${a.cover}")`
+            style: coverFor("album:" + a.key, a.cover) ? {
+              backgroundImage: `url("${coverFor("album:" + a.key, a.cover)}")`
             } : void 0,
-            children: a.cover ? "" : "\u266A"
+            children: coverFor("album:" + a.key, a.cover) ? "" : "\u266A"
           }), /* @__PURE__ */ jsx("b", {
             children: a.name
           }), /* @__PURE__ */ jsxs("em", {
@@ -17676,7 +17701,10 @@ function App() {
           title: a.name,
           children: [/* @__PURE__ */ jsx("span", {
             className: "loc-cover rnd",
-            children: a.name.trim().slice(0, 1) || "?"
+            style: coverFor("artist:" + a.key) ? {
+              backgroundImage: `url("${coverFor("artist:" + a.key)}")`
+            } : void 0,
+            children: coverFor("artist:" + a.key) ? "" : a.name.trim().slice(0, 1) || "?"
           }), /* @__PURE__ */ jsx("b", {
             children: a.name
           }), /* @__PURE__ */ jsxs("em", {
@@ -18542,10 +18570,10 @@ function App() {
               onClick: () => void openPlgPlaylist(p2.id, p2.name),
               children: [/* @__PURE__ */ jsx("span", {
                 className: "dn-pl-cover",
-                style: p2.cover ? {
-                  backgroundImage: `url("${p2.cover}")`
+                style: coverFor("plg-pl:" + p2.id, p2.cover) ? {
+                  backgroundImage: `url("${coverFor("plg-pl:" + p2.id, p2.cover)}")`
                 } : void 0,
-                children: p2.cover ? "" : "\u266A"
+                children: coverFor("plg-pl:" + p2.id, p2.cover) ? "" : "\u266A"
               }), /* @__PURE__ */ jsx("span", {
                 className: "dn-pl-name",
                 children: p2.name
@@ -18612,10 +18640,17 @@ function App() {
               className: "dn-pl" + (plSel === p2.id ? " on" : ""),
               onClick: () => openPl(p2.id),
               title: p2.name + "\uFF08\u53CC\u51FB\u540D\u5B57\u53EF\u6539\u540D\uFF09",
-              children: [/* @__PURE__ */ jsx("span", {
-                className: "dn-pl-cover",
-                children: "\u266A"
-              }), /* @__PURE__ */ jsx("span", {
+              children: [(() => {
+                var _a;
+                const c = coverFor("pl:" + p2.id, (_a = p2.tracks[0]) == null ? void 0 : _a.cover);
+                return /* @__PURE__ */ jsx("span", {
+                  className: "dn-pl-cover",
+                  style: c ? {
+                    backgroundImage: `url("${c}")`
+                  } : void 0,
+                  children: c ? "" : "\u266A"
+                });
+              })(), /* @__PURE__ */ jsx("span", {
                 className: "dn-pl-name",
                 onDoubleClick: (e) => {
                   e.stopPropagation();
@@ -18680,10 +18715,10 @@ function App() {
                 title: a.name + (a.artist ? " \xB7 " + a.artist : ""),
                 children: [/* @__PURE__ */ jsx("span", {
                   className: "dn-pl-cover",
-                  style: {
-                    backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`
-                  },
-                  children: a.cover ? "" : "\u266A"
+                  style: coverFor("album:" + (a.key || a.name), a.cover) ? {
+                    backgroundImage: `url("${coverFor("album:" + (a.key || a.name), a.cover)}")`
+                  } : void 0,
+                  children: coverFor("album:" + (a.key || a.name), a.cover) ? "" : "\u266A"
                 }), /* @__PURE__ */ jsx("span", {
                   className: "dn-pl-name",
                   children: a.name
@@ -18767,6 +18802,14 @@ function App() {
               n: "package",
               size: 16
             })
+          }), /* @__PURE__ */ jsx("button", {
+            className: "dt-round" + (tab === "settings" ? " on" : ""),
+            onClick: () => setTab("settings"),
+            title: "\u8BBE\u7F6E",
+            children: /* @__PURE__ */ jsx(Fi, {
+              n: "settings",
+              size: 16
+            })
           }), /* @__PURE__ */ jsxs("div", {
             className: "desk-search",
             children: [/* @__PURE__ */ jsx("input", {
@@ -18782,6 +18825,14 @@ function App() {
           }), /* @__PURE__ */ jsxs("div", {
             className: "desk-top-right",
             children: [/* @__PURE__ */ jsx("button", {
+              className: "dt-round dt-pool" + (poolOn ? " on" : ""),
+              onClick: () => applyPool(!poolOn),
+              title: poolOn ? "\u5185\u7F6E\u56FE\u5E8A\uFF1A\u5F00 \xB7 \u6CA1\u5C01\u9762\u7684\u6B4C/\u6B4C\u5355/\u4E13\u8F91/\u827A\u4EBA\u81EA\u52A8\u914D\u9ED1\u80F6\uFF08\u70B9\u4E00\u4E0B\u5173\u6389\uFF09" : "\u5185\u7F6E\u56FE\u5E8A\uFF1A\u5173 \xB7 \u70B9\u4E00\u4E0B\u7ED9\u7A7A\u5C01\u9762\u8865\u9ED1\u80F6",
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: "disc",
+                size: 16
+              })
+            }), /* @__PURE__ */ jsx("button", {
               className: "ghost-btn icon-only",
               onClick: () => pickTheme(NEXT_THEME[theme]),
               title: "\u4E3B\u9898\uFF1A" + THEME_LABEL[theme],
@@ -18811,13 +18862,17 @@ function App() {
           className: "desk-body",
           children: [tab === "library" && /* @__PURE__ */ jsxs("div", {
             className: "dpl-hero",
-            children: [/* @__PURE__ */ jsx("div", {
-              className: "dpl-cover",
-              style: ((_a = libView[0]) == null ? void 0 : _a.cover) ? {
-                backgroundImage: `url("${libView[0].cover}")`
-              } : void 0,
-              children: ((_b = libView[0]) == null ? void 0 : _b.cover) ? "" : "\u266A"
-            }), /* @__PURE__ */ jsxs("div", {
+            children: [(() => {
+              var _a;
+              const c = coverFor("dpl:" + ((curPl == null ? void 0 : curPl.id) || libAlbum || "fav"), (_a = libView[0]) == null ? void 0 : _a.cover);
+              return /* @__PURE__ */ jsx("div", {
+                className: "dpl-cover",
+                style: c ? {
+                  backgroundImage: `url("${c}")`
+                } : void 0,
+                children: c ? "" : "\u266A"
+              });
+            })(), /* @__PURE__ */ jsxs("div", {
               className: "dpl-info",
               children: [/* @__PURE__ */ jsx("h2", {
                 children: curPl ? curPl.name : libAlbum || "\u6211\u7684\u6536\u85CF"
@@ -19582,9 +19637,9 @@ function App() {
             }), /* @__PURE__ */ jsxs("button", {
               className: tab === "local" ? "on" : "",
               onClick: () => {
-                var _a2, _b2;
+                var _a, _b;
                 setTab("local");
-                (_b2 = (_a2 = G()) == null ? void 0 : _a2.LocalDirs) == null ? void 0 : _b2.call(_a2).then((d) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {
+                (_b = (_a = G()) == null ? void 0 : _a.LocalDirs) == null ? void 0 : _b.call(_a).then((d) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {
                 });
               },
               children: [/* @__PURE__ */ jsx(Fi, {
@@ -19625,9 +19680,9 @@ function App() {
               className: "sk-pbtn sk-pbtn-M",
               title: "\u4E50\u5E93\uFF08\u672C\u5730\u6B4C\u66F2\uFF09",
               onClick: () => {
-                var _a2, _b2;
+                var _a, _b;
                 setTab("local");
-                (_b2 = (_a2 = G()) == null ? void 0 : _a2.LocalDirs) == null ? void 0 : _b2.call(_a2).then((d) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {
+                (_b = (_a = G()) == null ? void 0 : _a.LocalDirs) == null ? void 0 : _b.call(_a).then((d) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {
                 });
               },
               children: /* @__PURE__ */ jsx(Fi, {
@@ -19869,9 +19924,9 @@ function App() {
         switchLayout("skin");
       },
       onClose: () => {
-        var _a2, _b2, _c, _d;
+        var _a, _b, _c, _d;
         try {
-          (_d = (_c = (_b2 = (_a2 = window.go) == null ? void 0 : _a2.main) == null ? void 0 : _b2.App) == null ? void 0 : _c.Quit) == null ? void 0 : _d.call(_c);
+          (_d = (_c = (_b = (_a = window.go) == null ? void 0 : _a.main) == null ? void 0 : _b.App) == null ? void 0 : _c.Quit) == null ? void 0 : _d.call(_c);
         } catch {
         }
       },
@@ -19897,8 +19952,8 @@ function App() {
       onPause: () => setPlaying(false),
       onEnded,
       onError: (e) => {
-        var _a2, _b2;
-        const code = Number((_b2 = (_a2 = e.target) == null ? void 0 : _a2.error) == null ? void 0 : _b2.code) || 0;
+        var _a, _b;
+        const code = Number((_b = (_a = e.target) == null ? void 0 : _a.error) == null ? void 0 : _b.code) || 0;
         const why = code === 1 ? "\u52A0\u8F7D\u88AB\u4E2D\u65AD" : code === 2 ? "\u7F51\u7EDC/\u53D6\u6D41\u51FA\u9519" : code === 3 ? "\u89E3\u7801\u5931\u8D25\uFF08\u683C\u5F0F\u4E0D\u652F\u6301\uFF09" : code === 4 ? "\u5730\u5740\u4E0D\u80FD\u7528\uFF08\u53EF\u80FD\u662F VIP \u66F2\u6216\u5DF2\u5931\u6548\uFF09" : "\u672A\u77E5\u9519\u8BEF";
         setErr("\u8FD9\u6761\u97F3\u9891\u64AD\u4E0D\u4E86\uFF1A" + why + "\uFF08code " + code + "\uFF09");
         setPlaying(false);
@@ -22223,6 +22278,11 @@ html[data-theme='dark'] .plug-kind {
 .dt-round{width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:50%;
   background:var(--input);color:var(--dim);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .dt-round:hover{color:var(--acc2);border-color:var(--acc2)}
+.dt-round.on{color:var(--acc);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--input))}
+/* 顶栏 ◎ 内置图床开关：开=主题色圆环，关=灰 */
+.dt-pool svg{transition:opacity .15s}
+.dt-pool:not(.on){color:var(--dim);opacity:.72}
+.dt-pool.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 14%,transparent)}
 .desk-search{display:flex;gap:6px;flex:0 1 420px;margin-left:6px}
 .desk-search input{flex:1;min-width:0;padding:7px 14px;border:1px solid var(--line);border-radius:16px;
   background:var(--input);color:var(--txt);font-size:12.5px;outline:none}

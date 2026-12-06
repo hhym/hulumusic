@@ -82,3 +82,19 @@ GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui" -o hulu-music.exe .
 `scripts/build-page.py` 做的事：取 `web/dist/index.html`，在 `<head>` 后面插入
 老 `qianqian/page.html` 里的第一个 `<script>…</script>`（那是调用 Go 方法的 mygo
 桥接 shim），其余部分原样拼上。不跑这一步直接编，窗口里点按钮会没反应。
+
+
+## 内置图床（空封面兜底）
+
+exe 里嵌了 11 张 380px 黑胶封面（约 370 KB），由本地页面服务挂在 `/cover/vinyl-01..11.jpg`，
+前端按条目的稳定哈希挑一张，所以同一首歌每次开机、每个界面都是同一张。
+
+显示规则：
+
+1. **有封面就用原图**，内置图床只在封面为空时兜底，从不覆盖真实封面。
+2. **曲目**（搜索、曲库、本地、播单、节目单集）：seed = 曲目 id，没有 id 时用 `歌名|歌手`。
+3. **专辑**：整组里第一首有封面的歌的照片；都没有则 seed = `album:专辑名`。
+4. **艺人**：本地艺人没有头像数据源，圆形裁切一张池内黑胶，seed = `artist:艺人名`；开关关闭时退回名字首字。
+5. **歌单**：自建歌单取第一首的歌封面，空则 seed = `pl:歌单id`；插件精选歌单 seed = `plg-pl:插件id`；歌单详情页头图 seed = `dpl:歌单id`。
+6. **插件首页卡片**：seed = `类型:id`，只在插件没给 artwork/cover 时生效。
+7. **开关**：设置 →「空封面用内置黑胶」，或桌面版顶栏的 ◎ 按钮；状态存 `localStorage['hulu-pool']`（默认开），切换后曲库/本地库/待播列表立即重取封面，无需重启。

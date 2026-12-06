@@ -52,6 +52,13 @@ export function fallbackCover(seed: string): string {
   return poolEnabled ? poolCover(seed) : ''
 }
 
+// coverFor：给「可以是任何东西」的条目（专辑卡、歌单、艺人、插件卡片）取封面。
+// 有原图用原图；没有就按 seed 从池里挑一张——开关关着时回空串，调用方自己画占位。
+export function coverFor(seed: string, cover?: string): string {
+  if (cover) return cover
+  return fallbackCover(seed || '')
+}
+
 // withPoolCover 给没有封面的曲目补一张池内封面；有封面的原样返回同一个对象
 // （引用不变，React 的 diff 和拖动排序都靠这个）。
 export function withPoolCover<T extends {cover?: string; id?: string; name?: string; artist?: string}>(t: T): T {

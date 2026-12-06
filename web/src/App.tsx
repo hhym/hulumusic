@@ -25,7 +25,7 @@ import {fadeTo, stopFade} from './player/fade'
 import {useMediaSession} from './player/mediaSession'
 import {loadSession, saveSession} from './player/session'
 import {withTimeout as withTimeoutSignal, isCancelled} from './player/limit'
-import {withPoolCover, fallbackCover} from './player/coverPool'
+import {withPoolCover, fallbackCover, coverFor, isPoolEnabled, setPoolEnabled} from './player/coverPool'
 import {playWithFallback} from './player/playChain'
 import Visualizer from './Visualizer'
 
@@ -191,7 +191,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.58'
+const BUILD_TAG = '3.3.59'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -698,9 +698,17 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast])
 
-  // 图床开关（设置页）切换后：曲库和本地库重取一次原始封面，已入队的补一遍
+  // 图床开关（设置页 / 顶栏 ◎）切换后：曲库和本地库重取一次原始封面，已入队的补一遍
+  const [poolOn, setPoolOn] = useState(() => isPoolEnabled())
+  const applyPool = (v: boolean) => {
+    setPoolOn(v)
+    setPoolEnabled(v)
+    try { localStorage.setItem('hulu-pool', v ? '1' : '0') } catch { /* 忽略 */ }
+    window.dispatchEvent(new CustomEvent('hulu-pool-changed', {detail: v}))
+  }
   useEffect(() => {
     const h = () => {
+      setPoolOn(isPoolEnabled())
       call<Track[]>('Library').then((l) => setLib(toArr<Track>(l))).catch(() => {})
       const app: any = G()
       if (app?.LocalLibraryHead) {
@@ -2255,7 +2263,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               {localGroups.albums.map((a) => (
                 <button key={a.key} className="loc-card"
                         onClick={() => { setLocalFilter({k: 'album', v: a.key}); setLocalSub('songs') }} title={a.name}>
-                  <span className="loc-cover" style={a.cover ? {backgroundImage: `url("${a.cover}")`} : undefined}>{a.cover ? '' : '♪'}</span>
+                  <span className="loc-cover" style={coverFor('album:' + a.key, a.cover) ? {backgroundImage: `url("${coverFor('album:' + a.key, a.cover)}")`} : undefined}>
+                    {coverFor('album:' + a.key, a.cover) ? '' : '♪'}
+                  </span>
                   <b>{a.name}</b>
                   <em>{a.artist || '未知艺人'} · {a.n} 首</em>
                 </button>
@@ -2267,7 +2277,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               {localGroups.artists.map((a) => (
                 <button key={a.key} className="loc-card"
                         onClick={() => { setLocalFilter({k: 'artist', v: a.key}); setLocalSub('songs') }} title={a.name}>
-                  <span className="loc-cover rnd">{a.name.trim().slice(0, 1) || '?'}</span>
+                  <span className="loc-cover rnd"
+                        style={coverFor('artist:' + a.key) ? {backgroundImage: `url("${coverFor('artist:' + a.key)}")`} : undefined}>
+                    {coverFor('artist:' + a.key) ? '' : (a.name.trim().slice(0, 1) || '?')}
+                  </span>
                   <b>{a.name}</b>
                   <em>{a.n} 首</em>
                 </button>
@@ -2726,8 +2739,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   {plgOpen && plgPls.map((p) => (
                     <button key={'pg-' + p.id} className="dn-pl" title={p.name}
                             onClick={() => void openPlgPlaylist(p.id, p.name)}>
-                      <span className="dn-pl-cover" style={p.cover ? {backgroundImage: `url("${p.cover}")`} : undefined}>
-                        {p.cover ? '' : '♪'}
+                      <span className="dn-pl-cover" style={coverFor('plg-pl:' + p.id, p.cover) ? {backgroundImage: `url("${coverFor('plg-pl:' + p.id, p.cover)}")`} : undefined}>
+                        {coverFor('plg-pl:' + p.id, p.cover) ? '' : '♪'}
                       </span>
                       <span className="dn-pl-name">{p.name}</span>
                       {!!p.count && <em>{p.count}</em>}
@@ -2769,7 +2782,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               ) : (
                 <button key={p.id} className={'dn-pl' + (plSel === p.id ? ' on' : '')}
                         onClick={() => openPl(p.id)} title={p.name + '（双击名字可改名）'}>
-                  <span className="dn-pl-cover">♪</span>
+                  {(() => {
+                    const c = coverFor('pl:' + p.id, p.tracks[0]?.cover)
+                    return <span className="dn-pl-cover" style={c ? {backgroundImage: `url("${c}")`} : undefined}>{c ? '' : '♪'}</span>
+                  })()}
                   <span className="dn-pl-name"
                         onDoubleClick={(e) => { e.stopPropagation(); setPlRename({id: p.id, name: p.name}) }}>{p.name}</span>
                   <em>{p.tracks.length}</em>
@@ -2795,8 +2811,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                               className={tab === 'local' && localFilter?.k === 'album' && localFilter.v === a.key ? 'on' : ''}
                               onClick={() => { setLocalFilter({k: 'album', v: a.key}); setLocalSub('songs'); setTab('local') }}
                               title={a.name + (a.artist ? ' · ' + a.artist : '')}>
-                        <span className="dn-pl-cover" style={{backgroundImage: `url("${a.cover || fallbackCover(a.key || a.name || "")}")`}}>
-                          {a.cover ? '' : '♪'}
+                        <span className="dn-pl-cover" style={coverFor('album:' + (a.key || a.name), a.cover) ? {backgroundImage: `url("${coverFor('album:' + (a.key || a.name), a.cover)}")`} : undefined}>
+                          {coverFor('album:' + (a.key || a.name), a.cover) ? '' : '♪'}
                         </span>
                         <span className="dn-pl-name">{a.name}</span>
                         <em>{a.n}</em>
@@ -2830,12 +2846,21 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               <button className="dt-round" onClick={() => setTab('plugins')} title="插件">
                 <Fi n="package" size={16} />
               </button>
+              <button className={'dt-round' + (tab === 'settings' ? ' on' : '')} onClick={() => setTab('settings')} title="设置">
+                <Fi n="settings" size={16} />
+              </button>
               <div className="desk-search">
                 <input value={q} placeholder="搜索音乐、歌手、专辑" onChange={(e) => setQ(e.target.value)}
                        onKeyDown={(e) => e.key === 'Enter' && doSearch()} />
                 <button onClick={doSearch} disabled={loading}>{loading ? '…' : '搜索'}</button>
               </div>
               <div className="desk-top-right">
+                <button className={'dt-round dt-pool' + (poolOn ? ' on' : '')}
+                        onClick={() => applyPool(!poolOn)}
+                        title={poolOn ? '内置图床：开 · 没封面的歌/歌单/专辑/艺人自动配黑胶（点一下关掉）'
+                                      : '内置图床：关 · 点一下给空封面补黑胶'}>
+                  <Fi n="disc" size={16} />
+                </button>
                 <button className="ghost-btn icon-only" onClick={() => pickTheme(NEXT_THEME[theme])} title={'主题：' + THEME_LABEL[theme]}>
                   <span className="dt-theme">{THEME_ICON[theme]}</span>
                 </button>
@@ -2851,10 +2876,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             <div className="desk-body">
               {tab === 'library' && (
                 <div className="dpl-hero">
-                  <div className="dpl-cover"
-                       style={libView[0]?.cover ? {backgroundImage: `url("${libView[0].cover}")`} : undefined}>
-                    {libView[0]?.cover ? '' : '♪'}
-                  </div>
+                  {(() => {
+                    const c = coverFor('dpl:' + (curPl?.id || libAlbum || 'fav'), libView[0]?.cover)
+                    return <div className="dpl-cover" style={c ? {backgroundImage: `url("${c}")`} : undefined}>{c ? '' : '♪'}</div>
+                  })()}
                   <div className="dpl-info">
                     <h2>{curPl ? curPl.name : (libAlbum || '我的收藏')}</h2>
                     <p>{curPl ? `自建歌单 · 共 ${libView.length} 首` : `葫芦音乐 · 本地收藏 · 共 ${libView.length} 首`}</p>
