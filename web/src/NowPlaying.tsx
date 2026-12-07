@@ -1,4 +1,5 @@
-import {useMemo} from 'react'
+import {useMemo, useState} from 'react'
+import Cassette from './Cassette'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
 type LyricLine = {time: number; text: string}
@@ -42,6 +43,7 @@ type Props = {
 
 export default function NowPlaying(p: Props) {
   const LINE = 54
+  const [view, setView] = useState<'cover' | 'tape'>('cover')
   const lines = Array.isArray(p.lyric) ? p.lyric : []
   const idx = p.curIndex
 
@@ -77,15 +79,36 @@ export default function NowPlaying(p: Props) {
 
       <div className="np-body">
         <div className="np-left">
+          {view === 'tape' ? (
+            <Cassette
+              title={p.cur ? p.cur.name : ''}
+              artist={p.cur ? (p.cur.artist || '未知歌手') : ''}
+              pos={p.pos}
+              dur={p.dur || (p.cur ? p.cur.duration : 0)}
+              playing={p.playing}
+            />
+          ) : (
           <div className="np-cover"
                style={p.cur?.cover
                  ? {backgroundImage: `url("${p.cur.cover}"), ${COVER_GRAD}`}
                  : {background: COVER_GRAD}} />
+          )}
           <div className="np-title">{p.cur ? p.cur.name : '未在播放'}</div>
           <div className="np-artist">
             {p.cur ? (p.cur.artist || '未知歌手') + (p.cur.album ? ' — ' + p.cur.album : '') : '选一首歌开始'}
           </div>
           <div className="np-ops">
+            <button className={'np-chip' + (view === 'tape' ? ' on' : '')}
+                    onClick={() => setView(v => v === 'tape' ? 'cover' : 'tape')}
+                    title="切换 封面 / 磁带">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                <rect x="2.2" y="6.4" width="19.6" height="11.2" rx="1.8" />
+                <circle cx="8.4" cy="12" r="2.2" />
+                <circle cx="15.6" cy="12" r="2.2" />
+                <path d="M6.2 17.6h11.6" />
+              </svg>
+              {view === 'tape' ? '磁带' : '封面'}
+            </button>
             <button className={'np-chip' + (p.inLib ? ' on' : '')} onClick={p.onFav} disabled={!p.cur}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
                 <path d="M12 19.4C7.2 16.2 4 13.4 4 10.1A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 8 2.1c0 3.3-3.2 6.1-8 9.3z" />
