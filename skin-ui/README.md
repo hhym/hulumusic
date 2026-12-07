@@ -1,12 +1,12 @@
-# 千千静听 · 皮肤界面独立包（skin-ui 3.1.2）
+# 千千静听 · 皮肤界面独立包（skin-ui 3.2.0）
 
-> 本目录即 3.1.2 抽出的皮肤界面复用包，脱离主 App 可单独看、单独改。
+> 本目录即 3.1.2 抽出、3.2.0 加第九套「磁带机」的皮肤界面复用包，脱离主 App 可单独看、单独改。
 
 把「皮肤界面」（Winamp 风格四窗堆叠那套 UI）从主程序里整块抽出来，做成一个不依赖主 App 就能看、能改、能复用的包。
 
 - 来源：`hulu-music-standalone` @ `737c7cd`（3.1.2），`web/src/App.tsx` 第 **2288–2596 行**
 - 原则：**JSX 一行未改**，只把 App 内部的状态和回调收进 props；样式按选择器原样抽取
-- 覆盖：8 套皮肤全部可用（winamp / tt / light / glass / hifi / steel / green / neon）
+- 覆盖：9 套皮肤全部可用（winamp / tt / light / glass / hifi / steel / green / neon / casse）
 
 ## 目录
 
@@ -14,8 +14,9 @@
 skin-ui/
 ├── src/
 │   ├── SkinView.tsx      # 皮肤界面主体（原 App.tsx 2288–2596 行，包成组件）
+│   ├── cassette.tsx      # 磁带机皮肤的自绘卡带（canvas，两卷反比转速）
 │   ├── skin.css          # 皮肤样式（781 条规则 + @keyframes skvis，自 style.css 抽取）
-│   ├── skins.ts          # Skin 类型、8 套皮肤名/符号/顺序、皮肤↔主题联动表
+│   ├── skins.ts          # Skin 类型、9 套皮肤名/符号/顺序、皮肤↔主题联动表
 │   ├── feather.tsx       # 图标组件 Fi / FN（内联 SVG，自包含）
 │   ├── Visualizer.tsx    # 频谱/波形（依赖 visDraw.ts、eq.ts）
 │   ├── visDraw.ts        # 画法
@@ -63,7 +64,7 @@ const [skin, setSkin] = useState(loadSkin())
 
 三个硬约束：
 
-1. **外层容器**必须是 `class="app skin"` 且带 `data-skin="<皮肤 id>"` —— 8 套皮肤的配色全是 `.skin[data-skin="x"]` 选择器，缺了就是无样式。
+1. **外层容器**必须是 `class="app skin"` 且带 `data-skin="<皮肤 id>"` —— 9 套皮肤的配色全是 `.skin[data-skin="x"]` 选择器，缺了就是无样式。
 2. **`contentArea`** 是列表区插槽（主程序里皮肤界面和桌面界面共用同一份列表渲染），本包不含列表行代码。行要用 `.row / .idx / .cover / .info / .name / .ca / .cb / .tag / .dur / .add / .heart` 这套类名，皮肤样式里对这些类有配色覆盖。
 3. **`ensureVis` 必须返回 `Promise<Analysts | null>`**，`Visualizer` 里是 `ensure().then(...)`。返回 `Promise.resolve(null)` 就是无声谱的正常降级。
 
@@ -108,6 +109,7 @@ const [skin, setSkin] = useState(loadSkin())
 | steel | Steel 银白绿 | ▣ | light |
 | green | 护眼绿 | ✿ | green |
 | neon | 霓虹紫 | ✦ | neon |
+| casse | 磁带机 | ▤ | `retro-brown` |
 
 反向 17 档主题 → 最近皮肤（`THEME_SKIN`）也一并带上了。localStorage key：`qqjt-skin`。
 

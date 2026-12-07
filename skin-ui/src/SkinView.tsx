@@ -5,6 +5,7 @@
 import React from 'react'
 import { Fi, FN } from './feather'
 import Visualizer from './Visualizer'
+import CassetteDeck from './cassette'
 import { EQ_FREQS, EQ_PRESETS } from './eq'
 
 /* 版本串：原 App 里是 BUILD_TAG 常量，这里保留同名占位，需要时改成你的版本号 */
@@ -193,7 +194,11 @@ export default function SkinView(props: SkinProps) {
             </div>
 
             <div className="sk-body">
-              <Visualizer ensure={ensureVis} playing={playing} />
+              {/* 磁带机皮肤：频谱换成自绘卡带（两卷反比转动，暂停定格） */}
+              {skinTheme === 'casse'
+                ? <CassetteDeck title={cur ? cur.name : '未在播放'} artist={cur ? (cur.artist || '未知歌手') : '—'}
+                                pos={pos} dur={dur} playing={playing} isLive={isLive} />
+                : <Visualizer ensure={ensureVis} playing={playing} />}
               <div className="sk-side">
                 <div className="sk-line"><span className="k">艺术家</span><span className="v">{cur ? (cur.artist || '未知艺人') : '—'}</span></div>
                 <div className="sk-line"><span className="k">曲目</span><span className="v">{cur ? cur.name : '未在播放'}</span></div>

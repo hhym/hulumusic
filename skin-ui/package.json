@@ -1,7 +1,7 @@
 {
   "name": "qianqian-skin-ui",
-  "version": "3.1.2",
-  "description": "千千静听「皮肤界面」独立包：8 套皮肤 JSX + 样式 + 主题联动表",
+  "version": "3.2.0",
+  "description": "千千静听「皮肤界面」独立包：9 套皮肤 JSX + 样式 + 主题联动表",
   "type": "module",
   "files": ["src", "README.md"],
   "scripts": {
