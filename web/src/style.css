@@ -2223,9 +2223,11 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 .dnp-box:hover{background:var(--hover)}
 .dnp-caret{margin-left:auto;color:var(--dim);flex:0 0 12px;transition:transform .16s}
 .dnp-mask{position:fixed;inset:0;z-index:55}
-.dnp-menu{position:absolute;top:calc(100% - 6px);left:2px;right:2px;z-index:60;padding:5px;
+/* 3.3.66：菜单左右各外扩一个侧栏内边距（10px），整条贴到侧栏的边框线上；
+   原来 left/right:2px 是缩在内容区里，看起来又窄又浮。 */
+.dnp-menu{position:absolute;top:calc(100% - 6px);left:-10px;right:-10px;z-index:60;padding:5px;
   background:var(--card,#fff);border:1px solid var(--line);border-radius:11px;
-  box-shadow:0 14px 34px rgba(28,18,8,.18);max-height:280px;overflow:auto}
+  box-shadow:0 14px 34px rgba(28,18,8,.18);max-height:60vh;overflow:auto}
 .dnp-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;
   background:transparent;color:var(--txt);font-size:12.5px;cursor:pointer;text-align:left}
 .dnp-menu button:hover{background:var(--hover)}
