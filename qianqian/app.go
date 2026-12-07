@@ -34,6 +34,29 @@ func (a *App) WinClose() {
 	}
 }
 
+// WinToggleMax 自绘标题栏右上角那颗「放大」按钮：没最大化就最大化，
+// 已经最大化就还原，返回切换之后的真实状态（前端据此换图标）。
+// 走 mygo 的 Maximize/Unmaximize，交给系统算工作区，不去猜任务栏高度。
+func (a *App) WinToggleMax() bool {
+	if a.win == nil {
+		return false
+	}
+	if a.win.IsMaximized() {
+		a.win.Unmaximize()
+	} else {
+		a.win.Maximize()
+	}
+	return a.win.IsMaximized()
+}
+
+// WinIsMax 给前端在窗口被系统改大小时同步按钮图标（拖动到屏幕顶端吸附最大化等）。
+func (a *App) WinIsMax() bool {
+	if a.win == nil {
+		return false
+	}
+	return a.win.IsMaximized()
+}
+
 // App 是 Wails 绑定到前端的入口。所有首字母大写的方法前端都能直接调。
 type App struct {
 	win     *mygo.Window

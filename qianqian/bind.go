@@ -405,6 +405,12 @@ func (x API) WinMinimize() { x.App.WinMinimize() }
 
 func (x API) WinClose() { x.App.WinClose() }
 
+// ToggleMax 标题栏右上角最大化/还原：返回切换后的状态。
+func (x API) ToggleMax() bool { return x.App.WinToggleMax() }
+
+// WinIsMax 查询当前是否最大化（窗口被系统改尺寸时同步按钮用）。
+func (x API) WinIsMax() bool { return x.App.WinIsMax() }
+
 func (x API) Quit() { x.App.Quit() }
 
 // FFmpegInfo 探测 ffmpeg 能力（是否有 libfdk-aac / HE-AAC），转码卡片用它。

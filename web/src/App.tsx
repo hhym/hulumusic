@@ -210,7 +210,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.63'
+const BUILD_TAG = '3.3.64'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -362,7 +362,6 @@ export default function App() {
       Promise.resolve(fn()).then((v: any) => setMaxedApp(!!v)).catch(() => { /* 忽略 */ })
     } catch { /* 忽略 */ }
   }
-
   // 插件页里点「设为当前源」时同步过来：不必刷新整个页面，左侧下拉和首页立刻跟上
   useEffect(() => {
     const onSrc = (e: Event) => {
@@ -435,6 +434,23 @@ export default function App() {
   const [mini, setMini] = useState(START_MINI)
   // 窗口最大化状态：按钮图标要在「最大化 / 还原」之间换，所以得记着
   const [maxedApp, setMaxedApp] = useState(false)
+  // 窗口被系统改尺寸（吸附、拖动到顶端最大化、双击标题栏、还原）时同步按钮图标：
+  // 只问 Go 一句 IsMax，代价极小，防抖 120ms 免得拖动时刷屏。
+  useEffect(() => {
+    if (!MYGO_HOST) return
+    let t = 0
+    const sync = () => {
+      window.clearTimeout(t)
+      t = window.setTimeout(() => {
+        const fn = (window as any).go?.main?.App?.WinIsMax
+        if (typeof fn !== 'function') return
+        try { Promise.resolve(fn()).then((v: any) => setMaxedApp(!!v)).catch(() => { /* 忽略 */ }) } catch { /* 忽略 */ }
+      }, 120)
+    }
+    sync()
+    window.addEventListener('resize', sync)
+    return () => { window.clearTimeout(t); window.removeEventListener('resize', sync) }
+  }, [])
   // 迷你模式下窗口缩成 348×124，mygo 那边是透明窗口：页面底色要让出来，
   // 只留那张带圆角的迷你卡，看起来才像贴在桌面上的浮卡。
   // 用 body 上的 class 而不是 CSS :has()，老一点的 WebView2 也认。
@@ -2638,17 +2654,24 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
       {MYGO_HOST && !mini && (
         <>
           {/* 拖动条只放标题：--app-region 是继承属性，按钮要是落在 drag 容器里，
-              点击会被 mygo 当成拖窗口，click 事件就丢了 —— 所以按钮单独一层。 */}
-          <div className="mygo-dragbar"><span className="mygo-bar-title">葫芦音乐</span></div>
+              点击会被 mygo 当成拖窗口，click 事件就丢了 —— 所以按钮单独一层。
+              3.3.64 起照参考图：左边圆形 logo + 千千静听 + BETA 徽标。 */}
+          <div className="mygo-dragbar">
+            <div className="mygo-bar-brand">
+              <img className="mygo-bar-logo" src={appIconSrc} alt="" draggable={false} />
+              <b className="mygo-bar-title">千千静听</b>
+              <span className="mygo-bar-beta">BETA</span>
+            </div>
+          </div>
           <div className="mygo-winctl">
             <button className="mygo-win-btn" title="最小化" style={{'--app-region': 'no-drag'} as any}
-                    onClick={minimizeApp}><Fi n="minus" size={12} /></button>
+                    onClick={minimizeApp}><Fi n="minus" size={13} /></button>
             <button className="mygo-win-btn max" title={maxedApp ? '还原窗口' : '最大化'}
                     style={{'--app-region': 'no-drag'} as any} onClick={toggleMaxApp}>
-              <Fi n={FN(maxedApp ? 'contract' : 'expand')} size={12} />
+              <Fi n={FN(maxedApp ? 'contract' : 'expand')} size={13} />
             </button>
             <button className="mygo-win-btn close" title="关闭" style={{'--app-region': 'no-drag'} as any}
-                    onClick={closeApp}><Fi n="x" size={12} /></button>
+                    onClick={closeApp}><Fi n="x" size={13} /></button>
           </div>
         </>
       )}
