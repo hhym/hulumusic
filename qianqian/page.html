@@ -12813,18 +12813,18 @@ const QRMath = function() {
   };
   return _this;
 }();
-const qrPolynomial = function(num, shift) {
-  if (typeof num.length == "undefined") {
-    throw num.length + "/" + shift;
+const qrPolynomial = function(num2, shift) {
+  if (typeof num2.length == "undefined") {
+    throw num2.length + "/" + shift;
   }
   const _num = function() {
     let offset = 0;
-    while (offset < num.length && num[offset] == 0) {
+    while (offset < num2.length && num2[offset] == 0) {
       offset += 1;
     }
-    const _num2 = new Array(num.length - offset + shift);
-    for (let i = 0; i < num.length - offset; i += 1) {
-      _num2[i] = num[i + offset];
+    const _num2 = new Array(num2.length - offset + shift);
+    for (let i = 0; i < num2.length - offset; i += 1) {
+      _num2[i] = num2[i + offset];
     }
     return _num2;
   }();
@@ -12836,27 +12836,27 @@ const qrPolynomial = function(num, shift) {
     return _num.length;
   };
   _this.multiply = function(e) {
-    const num2 = new Array(_this.getLength() + e.getLength() - 1);
+    const num3 = new Array(_this.getLength() + e.getLength() - 1);
     for (let i = 0; i < _this.getLength(); i += 1) {
       for (let j = 0; j < e.getLength(); j += 1) {
-        num2[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i)) + QRMath.glog(e.getAt(j)));
+        num3[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i)) + QRMath.glog(e.getAt(j)));
       }
     }
-    return qrPolynomial(num2, 0);
+    return qrPolynomial(num3, 0);
   };
   _this.mod = function(e) {
     if (_this.getLength() - e.getLength() < 0) {
       return _this;
     }
     const ratio = QRMath.glog(_this.getAt(0)) - QRMath.glog(e.getAt(0));
-    const num2 = new Array(_this.getLength());
+    const num3 = new Array(_this.getLength());
     for (let i = 0; i < _this.getLength(); i += 1) {
-      num2[i] = _this.getAt(i);
+      num3[i] = _this.getAt(i);
     }
     for (let i = 0; i < e.getLength(); i += 1) {
-      num2[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i)) + ratio);
+      num3[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i)) + ratio);
     }
-    return qrPolynomial(num2, 0).mod(e);
+    return qrPolynomial(num3, 0).mod(e);
   };
   return _this;
 };
@@ -13074,9 +13074,9 @@ const qrBitBuffer = function() {
     const bufIndex = Math.floor(index / 8);
     return (_buffer[bufIndex] >>> 7 - index % 8 & 1) == 1;
   };
-  _this.put = function(num, length) {
+  _this.put = function(num2, length) {
     for (let i = 0; i < length; i += 1) {
-      _this.putBit((num >>> length - i - 1 & 1) == 1);
+      _this.putBit((num2 >>> length - i - 1 & 1) == 1);
     }
   };
   _this.getLengthInBits = function() {
@@ -13120,11 +13120,11 @@ const qrNumber = function(data) {
     }
   };
   const strToNum = function(s) {
-    let num = 0;
+    let num2 = 0;
     for (let i = 0; i < s.length; i += 1) {
-      num = num * 10 + chatToNum(s.charAt(i));
+      num2 = num2 * 10 + chatToNum(s.charAt(i));
     }
-    return num;
+    return num2;
   };
   const chatToNum = function(c) {
     if ("0" <= c && c <= "9") {
@@ -14833,6 +14833,395 @@ function Visualizer({
     })]
   });
 }
+const num = (v2) => typeof v2 === "number" && isFinite(v2) ? v2 : 0;
+const DW = 1e3;
+const DH = 643;
+const HUB_L = 293;
+const HUB_R = 705;
+const HUB_Y = 285;
+const HUB_RAD = 107;
+const MAX_RAD = 250;
+const HUB_C = 1452;
+const TAPE_C = 1980;
+const clamp = (v2, a, b) => v2 < a ? a : v2 > b ? b : v2;
+const FONT = 'system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+const MONO = 'ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+function rr(ctx, x2, y2, w2, h, r2) {
+  const k2 = Math.min(r2, w2 / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x2 + k2, y2);
+  ctx.lineTo(x2 + w2 - k2, y2);
+  ctx.quadraticCurveTo(x2 + w2, y2, x2 + w2, y2 + k2);
+  ctx.lineTo(x2 + w2, y2 + h - k2);
+  ctx.quadraticCurveTo(x2 + w2, y2 + h, x2 + w2 - k2, y2 + h);
+  ctx.lineTo(x2 + k2, y2 + h);
+  ctx.quadraticCurveTo(x2, y2 + h, x2, y2 + h - k2);
+  ctx.lineTo(x2, y2 + k2);
+  ctx.quadraticCurveTo(x2, y2, x2 + k2, y2);
+  ctx.closePath();
+}
+const readVar = (el2, n2, fb2) => getComputedStyle(el2).getPropertyValue(n2).trim() || fb2;
+function fit(ctx, s, max) {
+  if (max <= 0)
+    return "";
+  if (ctx.measureText(s).width <= max)
+    return s;
+  let t2 = s;
+  while (t2.length > 1 && ctx.measureText(t2 + "\u2026").width > max)
+    t2 = t2.slice(0, -1);
+  return t2 + "\u2026";
+}
+function CassetteDeck(p2) {
+  const box = react.exports.useRef(null);
+  const cv = react.exports.useRef(null);
+  const aL = react.exports.useRef(0);
+  const aR = react.exports.useRef(0);
+  const last = react.exports.useRef(0);
+  const raf = react.exports.useRef(0);
+  const live = react.exports.useRef(p2);
+  const api = react.exports.useRef(null);
+  live.current = p2;
+  react.exports.useEffect(() => {
+    const el2 = box.current;
+    const canvas = cv.current;
+    if (!el2 || !canvas)
+      return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx)
+      return;
+    let W2 = 0, H2 = 0, dpr = 1;
+    const paint = () => {
+      const q2 = live.current;
+      const dur = num(q2.dur);
+      const pos = Math.min(num(q2.pos), dur || Infinity);
+      const pct = dur > 0 ? clamp(pos / dur, 0, 1) : 0;
+      const acc = readVar(el2, "--cas-acc", "#f0a03c");
+      const shellHi = readVar(el2, "--cas-shell-hi", "#3d434a");
+      const shellLo = readVar(el2, "--cas-shell-lo", "#191c20");
+      const ink = readVar(el2, "--cas-ink", "#1b1e21");
+      const label = readVar(el2, "--cas-label", "#f3eddc");
+      const tape = readVar(el2, "--cas-tape", "#2b231d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W2, H2);
+      if (W2 < 4 || H2 < 4)
+        return;
+      const cw = W2 * 0.94;
+      const ch2 = cw * DH / DW;
+      const cx = (W2 - cw) / 2;
+      const cy = (H2 - ch2) * 0.48;
+      const u2 = cw / DW;
+      const gx = (x2) => cx + x2 * u2;
+      const gy = (y2) => cy + y2 * u2;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,.55)";
+      ctx.shadowBlur = cw * 0.06;
+      ctx.shadowOffsetY = cw * 0.022;
+      rr(ctx, cx, cy, cw, ch2, 30 * u2);
+      ctx.fillStyle = shellLo;
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      rr(ctx, cx, cy, cw, ch2, 30 * u2);
+      ctx.clip();
+      const shellG = ctx.createLinearGradient(0, cy, 0, cy + ch2);
+      shellG.addColorStop(0, shellHi);
+      shellG.addColorStop(0.42, shellLo);
+      shellG.addColorStop(1, shellHi);
+      ctx.fillStyle = shellG;
+      ctx.fillRect(cx, cy, cw, ch2);
+      const gloss = ctx.createLinearGradient(0, cy, 0, cy + ch2 * 0.3);
+      gloss.addColorStop(0, "rgba(255,255,255,.16)");
+      gloss.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = gloss;
+      ctx.fillRect(cx, cy, cw, ch2 * 0.3);
+      const winTop = gy(118);
+      const winBot = gy(430);
+      rr(ctx, gx(96), winTop, (DW - 192) * u2, winBot - winTop, 120 * u2);
+      ctx.fillStyle = "rgba(0,0,0,.42)";
+      ctx.fill();
+      ctx.restore();
+      const packL = HUB_RAD + (1 - pct) * (MAX_RAD - HUB_RAD);
+      const packR = HUB_RAD + pct * (MAX_RAD - HUB_RAD);
+      ctx.save();
+      rr(ctx, gx(96), winTop, (DW - 192) * u2, winBot - winTop, 120 * u2);
+      ctx.clip();
+      wheel(gx(HUB_L), gy(HUB_Y), packL * u2, HUB_RAD * u2, aL.current, acc, tape, ctx);
+      wheel(gx(HUB_R), gy(HUB_Y), packR * u2, HUB_RAD * u2, aR.current, acc, tape, ctx);
+      ctx.restore();
+      ctx.save();
+      rr(ctx, gx(96), winTop, (DW - 192) * u2, winBot - winTop, 120 * u2);
+      ctx.lineWidth = Math.max(1, 5 * u2);
+      ctx.strokeStyle = "rgba(0,0,0,.55)";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(gx(150), winTop + 7 * u2);
+      ctx.lineTo(gx(DW - 150), winTop + 7 * u2);
+      ctx.lineWidth = Math.max(0.8, 2.4 * u2);
+      ctx.strokeStyle = "rgba(255,255,255,.20)";
+      ctx.stroke();
+      ctx.restore();
+      const lx = gx(76), ly = gy(462), lw = (DW - 152) * u2, lh2 = 108 * u2;
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,.35)";
+      ctx.shadowBlur = 8 * u2;
+      rr(ctx, lx, ly, lw, lh2, 5 * u2);
+      ctx.fillStyle = label;
+      ctx.fill();
+      ctx.restore();
+      rr(ctx, lx, ly, lw, lh2, 5 * u2);
+      ctx.lineWidth = Math.max(0.6, 1.2 * u2);
+      ctx.strokeStyle = "rgba(0,0,0,.22)";
+      ctx.stroke();
+      const chipW = 54 * u2;
+      ctx.save();
+      rr(ctx, lx + 10 * u2, ly + 14 * u2, chipW, lh2 - 28 * u2, 4 * u2);
+      ctx.fillStyle = acc;
+      ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,.66)";
+      ctx.font = `800 ${Math.round(40 * u2)}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("A", lx + 10 * u2 + chipW / 2, ly + lh2 / 2);
+      ctx.textAlign = "left";
+      ctx.restore();
+      const tx = lx + 10 * u2 + chipW + 18 * u2;
+      const tw = lx + lw - 16 * u2 - tx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(tx, ly + 10 * u2, tw, lh2 - 20 * u2);
+      ctx.clip();
+      ctx.fillStyle = ink;
+      ctx.textBaseline = "middle";
+      ctx.font = `700 ${Math.round(34 * u2)}px ${FONT}`;
+      ctx.fillText(fit(ctx, q2.title || "\u672A\u5728\u64AD\u653E", tw), tx, ly + lh2 * 0.35);
+      ctx.fillStyle = "rgba(27,30,33,.58)";
+      ctx.font = `${Math.round(24 * u2)}px ${FONT}`;
+      ctx.fillText(fit(ctx, q2.artist || "\u672A\u77E5\u6B4C\u624B", tw), tx, ly + lh2 * 0.72);
+      ctx.restore();
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,.30)";
+      ctx.font = `600 ${Math.round(19 * u2)}px ${MONO}`;
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("C-90 \xB7 TYPE II \xB7 HULU", gx(DW - 60), gy(64));
+      ctx.textAlign = "left";
+      ctx.restore();
+      const ledX = gx(78), ledY = gy(64);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(ledX, ledY, 9 * u2, 0, Math.PI * 2);
+      ctx.fillStyle = q2.playing ? acc : "rgba(255,255,255,.16)";
+      ctx.fill();
+      if (q2.playing) {
+        ctx.beginPath();
+        ctx.arc(ledX, ledY, 20 * u2, 0, Math.PI * 2);
+        const gl2 = ctx.createRadialGradient(ledX, ledY, 0, ledX, ledY, 20 * u2);
+        gl2.addColorStop(0, withA(acc, 0.45));
+        gl2.addColorStop(1, withA(acc, 0));
+        ctx.fillStyle = gl2;
+        ctx.fill();
+      }
+      ctx.fillStyle = q2.isLive ? acc : "rgba(255,255,255,.72)";
+      ctx.font = `600 ${Math.round(21 * u2)}px ${MONO}`;
+      ctx.textBaseline = "middle";
+      const clock = q2.isLive ? "LIVE" : dur > 0 ? clockOf(pos) + " / " + clockOf(dur) : "--:--";
+      ctx.fillText(clock, ledX + 22 * u2, ledY + 1 * u2);
+      ctx.restore();
+      const by = gy(DH - 34);
+      for (const hx of [228, 772]) {
+        ctx.beginPath();
+        ctx.arc(gx(hx), by, 26 * u2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0,0,0,.55)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(gx(hx), by, 13 * u2, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,.10)";
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(gx(DW / 2), by, 15 * u2, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(0,0,0,.45)";
+      ctx.fill();
+    };
+    const wheel = (x2, y2, packR, hubR, ang, acc, tape, c) => {
+      const outer = Math.max(packR, hubR * 1.02);
+      const tg2 = c.createRadialGradient(x2, y2, hubR * 0.98, x2, y2, outer);
+      tg2.addColorStop(0, shade(tape, 1.25));
+      tg2.addColorStop(0.55, tape);
+      tg2.addColorStop(1, shade(tape, 0.72));
+      c.beginPath();
+      c.arc(x2, y2, outer, 0, Math.PI * 2);
+      c.fillStyle = tg2;
+      c.fill();
+      c.save();
+      c.beginPath();
+      c.arc(x2, y2, outer, 0, Math.PI * 2);
+      c.arc(x2, y2, hubR * 1.02, 0, Math.PI * 2, true);
+      c.clip();
+      const rings = Math.max(2, Math.min(7, Math.round((outer / Math.max(1, hubR) - 1) * 6)));
+      c.lineWidth = Math.max(0.5, hubR * 0.012);
+      c.strokeStyle = "rgba(255,255,255,.07)";
+      for (let i = 1; i <= rings; i++) {
+        const rr2 = hubR * 1.02 + (outer - hubR * 1.02) * (i / (rings + 1));
+        c.beginPath();
+        c.arc(x2, y2, rr2, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.restore();
+      c.save();
+      c.translate(x2, y2);
+      c.rotate(ang * Math.PI / 180);
+      const hg2 = c.createLinearGradient(-hubR, -hubR, hubR, hubR);
+      hg2.addColorStop(0, "#ffffff");
+      hg2.addColorStop(0.55, "#eef1f3");
+      hg2.addColorStop(1, "#c6ced4");
+      c.beginPath();
+      c.arc(0, 0, hubR, 0, Math.PI * 2);
+      c.fillStyle = hg2;
+      c.fill();
+      c.fillStyle = "rgba(118,130,138,.55)";
+      for (let i = 0; i < 6; i++) {
+        c.save();
+        c.rotate(i * Math.PI / 3);
+        rr(c, -hubR * 0.2, -hubR * 0.82, hubR * 0.4, hubR * 0.32, hubR * 0.1);
+        c.fill();
+        c.restore();
+      }
+      c.beginPath();
+      c.arc(0, 0, hubR * 0.38, 0, Math.PI * 2);
+      c.fillStyle = "#14181c";
+      c.fill();
+      c.beginPath();
+      c.arc(0, 0, hubR * 0.85, -Math.PI * 0.62, -Math.PI * 0.38);
+      c.lineWidth = hubR * 0.17;
+      c.strokeStyle = acc;
+      c.lineCap = "round";
+      c.stroke();
+      c.restore();
+    };
+    const resize = () => {
+      const r2 = el2.getBoundingClientRect();
+      if (r2.width < 2 || r2.height < 2)
+        return;
+      dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      W2 = r2.width;
+      H2 = r2.height;
+      canvas.width = Math.round(W2 * dpr);
+      canvas.height = Math.round(H2 * dpr);
+      canvas.style.width = W2 + "px";
+      canvas.style.height = H2 + "px";
+      paint();
+    };
+    let stopped = false;
+    const loop = (t2) => {
+      if (stopped)
+        return;
+      const q2 = live.current;
+      const dt = last.current ? Math.min(0.1, (t2 - last.current) / 1e3) : 0;
+      last.current = t2;
+      const dur = num(q2.dur);
+      if (q2.playing && dur > 0) {
+        const pct = clamp(num(q2.pos) / dur, 0, 1);
+        const spdL = 36e4 / (HUB_C + TAPE_C * (1 - pct));
+        const spdR = 36e4 / (HUB_C + TAPE_C * pct);
+        aL.current = (aL.current + spdL * dt) % 360;
+        aR.current = (aR.current + spdR * dt) % 360;
+      }
+      paint();
+      if (!q2.playing) {
+        raf.current = 0;
+        last.current = 0;
+        return;
+      }
+      raf.current = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      if (raf.current || !live.current.playing)
+        return;
+      last.current = 0;
+      raf.current = requestAnimationFrame(loop);
+    };
+    api.current = {
+      paint,
+      start
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(el2);
+    start();
+    return () => {
+      stopped = true;
+      api.current = null;
+      ro.disconnect();
+      if (raf.current)
+        cancelAnimationFrame(raf.current);
+      raf.current = 0;
+    };
+  }, []);
+  const prevTitle = react.exports.useRef(p2.title);
+  react.exports.useEffect(() => {
+    var _a, _b;
+    if (prevTitle.current !== p2.title) {
+      prevTitle.current = p2.title;
+      aL.current = 0;
+      aR.current = 0;
+    }
+    (_a = api.current) == null ? void 0 : _a.paint();
+    if (p2.playing)
+      (_b = api.current) == null ? void 0 : _b.start();
+  }, [p2.pos, p2.dur, p2.playing, p2.title, p2.artist]);
+  return /* @__PURE__ */ jsx("div", {
+    ref: box,
+    className: "sk-casse",
+    role: "img",
+    "aria-label": "\u78C1\u5E26\u673A" + (p2.title ? "\uFF1A" + p2.title : ""),
+    children: /* @__PURE__ */ jsx("canvas", {
+      ref: cv
+    })
+  });
+}
+const clockOf = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1e3));
+  return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+};
+function withA(c, a) {
+  const s = c.trim();
+  if (s.startsWith("#")) {
+    let h = s.slice(1);
+    if (h.length === 3)
+      h = h.split("").map((x2) => x2 + x2).join("");
+    const n2 = parseInt(h, 16);
+    if (isNaN(n2))
+      return "rgba(240,160,60," + a + ")";
+    return "rgba(" + (n2 >> 16 & 255) + "," + (n2 >> 8 & 255) + "," + (n2 & 255) + "," + a + ")";
+  }
+  const m2 = s.match(/rgba?\(([^)]+)\)/);
+  if (m2) {
+    const v2 = m2[1].split(",").map((x2) => x2.trim());
+    return "rgba(" + v2[0] + "," + v2[1] + "," + v2[2] + "," + a + ")";
+  }
+  return "rgba(240,160,60," + a + ")";
+}
+function shade(c, k2) {
+  const s = c.trim();
+  const m2 = s.startsWith("#") ? (() => {
+    let h = s.slice(1);
+    if (h.length === 3)
+      h = h.split("").map((x2) => x2 + x2).join("");
+    const n2 = parseInt(h, 16);
+    return isNaN(n2) ? null : [n2 >> 16 & 255, n2 >> 8 & 255, n2 & 255];
+  })() : (() => {
+    const mm = s.match(/rgba?\(([^)]+)\)/);
+    if (!mm)
+      return null;
+    const v2 = mm[1].split(",").map((x2) => parseFloat(x2));
+    return [v2[0], v2[1], v2[2]];
+  })();
+  if (!m2)
+    return c;
+  const f2 = (x2) => Math.max(0, Math.min(255, Math.round(x2 * k2)));
+  return "rgb(" + f2(m2[0]) + "," + f2(m2[1]) + "," + f2(m2[2]) + ")";
+}
 const MYGO_HOST = typeof window.mygo !== "undefined";
 const START_PARAMS = (() => {
   try {
@@ -15062,7 +15451,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.67";
+const BUILD_TAG = "0.0.10";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -15564,7 +15953,7 @@ function App() {
     setLyricMode(next);
     localStorage.setItem("qqjt-lrcmode", next);
   };
-  const SKIN_ORDER = ["winamp", "tt", "light", "glass", "hifi", "steel", "green", "neon"];
+  const SKIN_ORDER = ["winamp", "tt", "light", "glass", "hifi", "steel", "green", "neon", "casse"];
   const [skinTheme, setSkinTheme] = react.exports.useState(() => {
     const v2 = localStorage.getItem("qqjt-skin");
     return SKIN_ORDER.includes(v2) ? v2 : "glass";
@@ -15577,7 +15966,8 @@ function App() {
     hifi: "dark",
     steel: "light",
     green: "green",
-    neon: "neon"
+    neon: "neon",
+    casse: "retro-brown"
   };
   const THEME_SKIN = {
     dark: "winamp",
@@ -15586,7 +15976,7 @@ function App() {
     teal: "hifi",
     green: "green",
     neon: "neon",
-    "retro-brown": "tt",
+    "retro-brown": "casse",
     "retro-brass": "hifi",
     "retro-wine": "light",
     "cyber-violet": "neon",
@@ -15640,7 +16030,8 @@ function App() {
     hifi: "HiFi \u94F6\u7070\u6DF1\u7EFF",
     steel: "Steel \u94F6\u767D\u7EFF",
     green: "\u62A4\u773C\u7EFF",
-    neon: "\u9713\u8679\u7D2B"
+    neon: "\u9713\u8679\u7D2B",
+    casse: "\u78C1\u5E26\u673A"
   };
   const skinName = SKIN_NAME[skinTheme];
   const appIconSrc = iconSrc(appIcon);
@@ -19347,7 +19738,14 @@ function App() {
             })]
           }), /* @__PURE__ */ jsxs("div", {
             className: "sk-body",
-            children: [/* @__PURE__ */ jsx(Visualizer, {
+            children: [skinTheme === "casse" ? /* @__PURE__ */ jsx(CassetteDeck, {
+              title: cur ? cur.name : "\u672A\u5728\u64AD\u653E",
+              artist: cur ? cur.artist || "\u672A\u77E5\u6B4C\u624B" : "\u2014",
+              pos,
+              dur,
+              playing,
+              isLive
+            }) : /* @__PURE__ */ jsx(Visualizer, {
               ensure: ensureVis,
               playing
             }), /* @__PURE__ */ jsxs("div", {
@@ -19521,7 +19919,7 @@ function App() {
               children: ["v", BUILD_TAG]
             }), /* @__PURE__ */ jsx("span", {
               className: "t",
-              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" ? "EQUALIZER \u5747\u8861\u5668" : "\u5747\u8861\u5668"
+              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" || skinTheme === "casse" ? "EQUALIZER \u5747\u8861\u5668" : "\u5747\u8861\u5668"
             }), /* @__PURE__ */ jsxs("div", {
               className: "sk-eq-on",
               children: [/* @__PURE__ */ jsx("button", {
@@ -19624,7 +20022,7 @@ function App() {
             className: "sk-title",
             children: [/* @__PURE__ */ jsx("span", {
               className: "t",
-              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" ? "LYRIC \u6B4C\u8BCD\u79C0" : "\u6B4C\u8BCD\u79C0"
+              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" || skinTheme === "casse" ? "LYRIC \u6B4C\u8BCD\u79C0" : "\u6B4C\u8BCD\u79C0"
             }), /* @__PURE__ */ jsx("span", {
               style: {
                 fontSize: 10.5,
@@ -19704,7 +20102,7 @@ function App() {
             className: "sk-title",
             children: [/* @__PURE__ */ jsx("span", {
               className: "t",
-              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" ? "PLAYLIST \u64AD\u653E\u5217\u8868" : "\u64AD\u653E\u5217\u8868"
+              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" || skinTheme === "casse" ? "PLAYLIST \u64AD\u653E\u5217\u8868" : "\u64AD\u653E\u5217\u8868"
             }), /* @__PURE__ */ jsxs("span", {
               style: {
                 fontSize: 10.5,
@@ -19874,7 +20272,7 @@ function App() {
             className: "sk-title",
             children: [/* @__PURE__ */ jsx("span", {
               className: "t",
-              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" ? "LYRIC \u6B4C\u8BCD\u79C0" : "\u6B4C\u8BCD\u79C0"
+              children: skinTheme === "tt" || skinTheme === "hifi" || skinTheme === "steel" || skinTheme === "neon" || skinTheme === "casse" ? "LYRIC \u6B4C\u8BCD\u79C0" : "\u6B4C\u8BCD\u79C0"
             }), /* @__PURE__ */ jsx("span", {
               style: {
                 fontSize: 10.5,
@@ -23474,6 +23872,139 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 .dpb-lrcbtn span{font-size:16px;line-height:1;font-weight:600}
 .dpb-lrcbtn:hover span{color:var(--acc)}
 
+/* ══════════════════════════════════════════════════════
+   第九套：磁带机（data-skin="casse"）
+   深灰塑料机身 + 米色纸标 + 琥珀字。频谱位置换成一盘自绘卡带（cassette.tsx），
+   下面这几个 --cas-* 变量就是 canvas 的调色板，改这里等于换壳。
+   ══════════════════════════════════════════════════════ */
+.skin[data-skin="casse"]{
+  --cas-acc:#f0a03c; --cas-shell-hi:#3d434a; --cas-shell-lo:#191c20;
+  --cas-ink:#1b1e21; --cas-label:#f3eddc; --cas-tape:#2b231d;
+  background:#0b0c0e}
+.skin[data-skin="casse"] .skin-page{background:linear-gradient(180deg,#15181b 0%,#0d0f11 55%,#08090a 100%)}
+.skin[data-skin="casse"] .sk-panel{
+  background:linear-gradient(180deg,#35393f 0%,#262a2f 45%,#1a1d21 100%);
+  border-color:#050607;color:#ddd6c8;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.75),0 3px 12px rgba(0,0,0,.55)}
+.skin[data-skin="casse"] .sk-title{
+  background:linear-gradient(180deg,#41474e 0%,#282d33 52%,#1a1e22 100%);
+  border-bottom-color:#050607;color:#eadfc8;text-shadow:0 1px 1px rgba(0,0,0,.8);letter-spacing:.04em}
+.skin[data-skin="casse"] .sk-title .sk-time{color:#ffb347;font-weight:700;letter-spacing:.08em;
+  text-shadow:0 0 7px rgba(255,170,60,.55);font-variant-numeric:tabular-nums}
+.skin[data-skin="casse"] .sk-ver{color:#8b806c;font-size:10.5px}
+.skin[data-skin="casse"] .sk-wb{
+  background:linear-gradient(180deg,#6b727a,#454b51 58%,#2c3136);border-color:#14171a;color:#dfd3bb;text-shadow:none}
+.skin[data-skin="casse"] .sk-wb:active{background:linear-gradient(180deg,#5a6169,#34393e)}
+.skin[data-skin="casse"] .sk-skin-sw{background:linear-gradient(180deg,#6b727a,#454b51 58%,#2c3136);
+  border-color:#14171a;color:#dfd3bb}
+
+/* 主窗口：卡带占满整个宽度，信息条改横排 */
+.skin[data-skin="casse"] .sk-body{flex-direction:column;gap:6px;padding:8px 9px 2px}
+.skin[data-skin="casse"] .sk-casse{position:relative;width:100%;aspect-ratio:1000/643;display:block;
+  border-radius:4px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,#2b3036 0%,#14171a 62%,#0c0e10 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 8px 18px rgba(0,0,0,.55)}
+.skin[data-skin="casse"] .sk-casse canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.skin[data-skin="casse"] .sk-side{width:auto;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;
+  align-items:center;gap:6px 12px}
+.skin[data-skin="casse"] .sk-line{flex:1 1 auto;min-width:0;font-size:11.5px;color:#c9c0ae;gap:5px}
+.skin[data-skin="casse"] .sk-line .k{color:#8b806c;font-size:10.5px;letter-spacing:.04em}
+.skin[data-skin="casse"] .sk-line .v{color:#eadfc8}
+.skin[data-skin="casse"] .sk-status{font-size:10.5px;color:#a2957c;white-space:nowrap}
+.skin[data-skin="casse"] .sk-led{background:#ffb347;box-shadow:0 0 7px rgba(255,170,60,.8)}
+.skin[data-skin="casse"] .sk-led.off{background:#3a352c;box-shadow:none}
+.skin[data-skin="casse"] .sk-mini-btns{margin-top:0;gap:3px}
+.skin[data-skin="casse"] .sk-mini-btns button{
+  background:linear-gradient(180deg,#6b727a,#454b51 55%,#2c3136);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-mini-btns button.on{
+  background:linear-gradient(180deg,#ffc978,#e79a2e 55%,#a86a12);color:#231402;border-color:#6d4406}
+
+/* 进度条 */
+.skin[data-skin="casse"] .sk-seek .tt{color:#a2957c;font-variant-numeric:tabular-nums}
+.skin[data-skin="casse"] .sk-seek input{background:linear-gradient(180deg,#08090b,#15181b);border-color:#050607}
+.skin[data-skin="casse"] .sk-seek input::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#f6f2e6,#c8c0ad 55%,#8b8474);border-color:#3a352c}
+.skin[data-skin="casse"] .sk-seek .tt:first-child{color:#ffb347}
+
+/* 走带按钮：金属圆键，播放键琥珀 */
+.skin[data-skin="casse"] .sk-ctl{
+  background:radial-gradient(circle at 50% 20%,#767d85,#41474e 55%,#22262b);
+  border-color:#0d0f12;color:#e2d7bf;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 2px 4px rgba(0,0,0,.55)}
+.skin[data-skin="casse"] .sk-ctl:hover{color:#fff3dc}
+.skin[data-skin="casse"] .sk-ctl.play{
+  background:radial-gradient(circle at 50% 20%,#ffd79a,#f0a03c 55%,#9c6210);color:#2a1700}
+.skin[data-skin="casse"] .sk-pl-btn{
+  background:linear-gradient(180deg,#6b727a,#454b51 55%,#2c3136);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-vol input{background:#08090b;border-color:#050607}
+.skin[data-skin="casse"] .sk-vol input::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#f6f2e6,#c8c0ad 55%,#8b8474);border-color:#3a352c}
+
+/* 均衡器 */
+.skin[data-skin="casse"] .sk-eq-on button{
+  background:linear-gradient(180deg,#6b727a,#454b51 55%,#2c3136);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-eq-on button.on{
+  background:linear-gradient(180deg,#ffc978,#e79a2e 55%,#a86a12);color:#231402;border-color:#6d4406}
+.skin[data-skin="casse"] .sk-eq-row .lab{color:#8b806c}
+.skin[data-skin="casse"] .sk-eq-row input{background:#08090b;border-color:#050607}
+.skin[data-skin="casse"] .sk-eq-row input::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#f6f2e6,#c8c0ad 55%,#8b8474);border-color:#3a352c}
+.skin[data-skin="casse"] .sk-eq-faders{background:linear-gradient(180deg,#0a0b0d,#13161a);border-color:#1e2228}
+.skin[data-skin="casse"] .sk-eq-faders .scale{color:#8b806c}
+.skin[data-skin="casse"] .sk-fader .track{background:linear-gradient(180deg,#171a1e,#08090b);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.85)}
+.skin[data-skin="casse"] .sk-fader .knob{
+  background:linear-gradient(180deg,#f4f0e4,#c2baa7 55%,#847d6d);border-color:#3a352c;box-shadow:0 1px 3px rgba(0,0,0,.7)}
+
+/* 播放列表工具条 */
+.skin[data-skin="casse"] .sk-tools{background:linear-gradient(180deg,#2c3136,#1c2024);border-bottom-color:#050607}
+.skin[data-skin="casse"] .sk-tools button{
+  background:linear-gradient(180deg,#6b727a,#4a5056 55%,#31363b);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-tools button.on{
+  background:linear-gradient(180deg,#ffc978,#e79a2e 55%,#a86a12);color:#231402}
+.skin[data-skin="casse"] .sk-tools .sk-search input{background:#08090b;border-color:#3a352c;color:#eadfc8}
+.skin[data-skin="casse"] .sk-tools .sk-search input::placeholder{color:#6f6658}
+
+/* 歌词秀 */
+.skin[data-skin="casse"] .sk-lyr-body{
+  background:linear-gradient(180deg,#0c0e10 0%,#090a0c 60%,#060708 100%);color:#c9c0ae}
+.skin[data-skin="casse"] .sk-lyr-body .song{color:#f6f0e0;font-weight:600;text-shadow:0 0 9px rgba(255,170,60,.35)}
+.skin[data-skin="casse"] .sk-lyr-body .meta{color:#8b806c}
+.skin[data-skin="casse"] .sk-lyr-body .ln{color:#7c7466}
+.skin[data-skin="casse"] .sk-lyr-body .ln.on{color:#ffd9a0;font-weight:600;text-shadow:0 0 10px rgba(255,170,60,.55)}
+.skin[data-skin="casse"] .sk-lyr-body .none{color:#7c7466}
+.skin[data-skin="casse"] .kara .krow.now{color:#7c7466}
+.skin[data-skin="casse"] .kara .krow.now .kfill{color:#ffd9a0;text-shadow:0 0 12px rgba(255,170,60,.6)}
+.skin[data-skin="casse"] .kara .krow.next{color:#5d5749}
+.skin[data-skin="casse"] .sk-lyr-body .ln.on .kbase{color:#7c7466}
+.skin[data-skin="casse"] .sk-lyr-body .ln.on .kfill{color:#ffd9a0;text-shadow:0 0 10px rgba(255,170,60,.55)}
+
+/* 列表行 */
+.skin[data-skin="casse"] .main,.skin[data-skin="casse"] .sk-pl .main{color:#c9c0ae;background:#0b0c0e}
+.skin[data-skin="casse"] .head h1{color:#f6f0e0}
+.skin[data-skin="casse"] .head p,.skin[data-skin="casse"] .err{color:#a2957c}
+.skin[data-skin="casse"] .thead{color:#8b806c;border-bottom-color:rgba(240,160,60,.24)}
+.skin[data-skin="casse"] .row{color:#c9c0ae}
+.skin[data-skin="casse"] .row:hover{background:rgba(240,160,60,.12)}
+.skin[data-skin="casse"] .row.on{background:rgba(240,160,60,.22)}
+.skin[data-skin="casse"] .row .name{color:#f6f0e0}
+.skin[data-skin="casse"] .row .ca,.skin[data-skin="casse"] .row .cb,.skin[data-skin="casse"] .sub{color:#8b806c}
+.skin[data-skin="casse"] .idx{color:#ffb347;border-color:#5c4620;background:rgba(240,160,60,.10)}
+.skin[data-skin="casse"] .tag{color:#ffb347;border-color:#5c4620}
+.skin[data-skin="casse"] .dur{color:#8b806c}
+.skin[data-skin="casse"] .empty{color:#6f6658}
+.skin[data-skin="casse"] .cover{background-color:#1b1e21}
+.skin[data-skin="casse"] .set-page,.skin[data-skin="casse"] .plugins-page,
+.skin[data-skin="casse"] .local-page,.skin[data-skin="casse"] .q-group{
+  --panel:rgba(240,160,60,.07); --bg:transparent; --txt:#c9c0ae; --dim:#8b806c;
+  --line:rgba(240,160,60,.26); --hover:rgba(240,160,60,.12); --input:#08090b; --cover:#1b1e21;
+}
+
+/* 单列（窄窗）时卡带缩一点，别把主窗口撑太高 */
+.skin[data-skin="casse"] .skin-page.one-col .sk-casse{max-width:520px;margin:0 auto}
 </style>
 </head>
 <body>

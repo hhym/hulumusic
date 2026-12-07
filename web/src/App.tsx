@@ -28,6 +28,7 @@ import {withTimeout as withTimeoutSignal, isCancelled} from './player/limit'
 import {withPoolCover, fallbackCover, coverFor, isPoolEnabled, setPoolEnabled} from './player/coverPool'
 import {playWithFallback} from './player/playChain'
 import Visualizer from './Visualizer'
+import CassetteDeck from './cassette'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
 type Chart = {id: string; name: string; cover: string; source: string}
@@ -210,7 +211,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.67'
+const BUILD_TAG = '0.0.10'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -633,8 +634,8 @@ export default function App() {
     setLyricMode(next)
     localStorage.setItem('qqjt-lrcmode', next)
   }
-  type Skin = 'winamp' | 'tt' | 'light' | 'glass' | 'hifi' | 'steel' | 'green' | 'neon'
-  const SKIN_ORDER: Skin[] = ['winamp', 'tt', 'light', 'glass', 'hifi', 'steel', 'green', 'neon']
+  type Skin = 'winamp' | 'tt' | 'light' | 'glass' | 'hifi' | 'steel' | 'green' | 'neon' | 'casse'
+  const SKIN_ORDER: Skin[] = ['winamp', 'tt', 'light', 'glass', 'hifi', 'steel', 'green', 'neon', 'casse']
   const [skinTheme, setSkinTheme] = useState<Skin>(() => {
     const v = localStorage.getItem('qqjt-skin')
     return SKIN_ORDER.includes(v as Skin) ? (v as Skin) : 'glass'
@@ -642,11 +643,11 @@ export default function App() {
   // 皮肤只给「皮肤界面」定外观，主题给「桌面 + 迷你」定配色。两套本来是平行维度，
   // 各切各的就会出现「桌面橘黄 + 皮肤深紫」这种不搭的组合，所以做成联动：
   // 切皮肤把主题拉到最搭的那档，切主题把皮肤换成对应款式，三个界面始终是一套。
-  const SKIN_THEME: Record<Skin, Theme> = {winamp: 'dark', tt: 'amber', light: 'light', glass: 'light', hifi: 'dark', steel: 'light', green: 'green', neon: 'neon'}
+  const SKIN_THEME: Record<Skin, Theme> = {winamp: 'dark', tt: 'amber', light: 'light', glass: 'light', hifi: 'dark', steel: 'light', green: 'green', neon: 'neon', casse: 'retro-brown'}
   // 11 套配色主题各自拉到最接近的皮肤款式（皮肤界面不吃主题变量，只有一套固定外形，只能就近配）
   const THEME_SKIN: Record<Theme, Skin> = {
     dark: 'winamp', amber: 'tt', light: 'light', teal: 'hifi', green: 'green', neon: 'neon',
-    'retro-brown': 'tt', 'retro-brass': 'hifi', 'retro-wine': 'light',
+    'retro-brown': 'casse', 'retro-brass': 'hifi', 'retro-wine': 'light',
     'cyber-violet': 'neon', 'cyber-dusk': 'winamp', 'cyber-rose': 'neon',
     'mist-blue': 'light', 'sage-green': 'green', 'oat-beige': 'steel',
     'klein-blue': 'light', 'tomato-indigo': 'tt',
@@ -683,8 +684,9 @@ export default function App() {
     steel: 'Steel 银白绿',
     green: '护眼绿',
     neon: '霓虹紫',
+    casse: '磁带机',
   }
-  const SKIN_MARK: Record<Skin, string> = {winamp: '◆', tt: '●', light: '○', glass: '◉', hifi: '◈', steel: '▣', green: '✿', neon: '✦'}
+  const SKIN_MARK: Record<Skin, string> = {winamp: '◆', tt: '●', light: '○', glass: '◉', hifi: '◈', steel: '▣', green: '✿', neon: '✦', casse: '▤'}
   const skinName = SKIN_NAME[skinTheme]
   const appIconSrc = iconSrc(appIcon)
   const [repeatOne, setRepeatOne] = useState(false)
@@ -3127,7 +3129,11 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           </div>
 
           <div className="sk-body">
-            <Visualizer ensure={ensureVis} playing={playing} />
+            {/* 磁带机皮肤：频谱换成自绘卡带（两卷反比转动，暂停定格） */}
+            {skinTheme === 'casse'
+              ? <CassetteDeck title={cur ? cur.name : '未在播放'} artist={cur ? (cur.artist || '未知歌手') : '—'}
+                              pos={pos} dur={dur} playing={playing} isLive={isLive} />
+              : <Visualizer ensure={ensureVis} playing={playing} />}
             <div className="sk-side">
               <div className="sk-line"><span className="k">艺术家</span><span className="v">{cur ? (cur.artist || '未知艺人') : '—'}</span></div>
               <div className="sk-line"><span className="k">曲目</span><span className="v">{cur ? cur.name : '未在播放'}</span></div>
@@ -3175,7 +3181,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           <section className="sk-panel sk-eq">
             <div className="sk-title">
               <span className="sk-ver">v{BUILD_TAG}</span>
-            <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' ? 'EQUALIZER 均衡器' : '均衡器'}</span>
+            <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' || skinTheme === 'casse' ? 'EQUALIZER 均衡器' : '均衡器'}</span>
               <div className="sk-eq-on">
                 <button className={eqOn ? 'on' : 'off'} title="开关均衡器（真实作用于音频）" onClick={toggleEq}>ON</button>
                 <button onClick={resetEq}>RESET</button>
@@ -3224,7 +3230,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         {!showLrc && !lyrHidden && (
           <section className="sk-panel sk-lyr sk-lyr-inline">
             <div className="sk-title">
-              <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' ? 'LYRIC 歌词秀' : '歌词秀'}</span>
+              <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' || skinTheme === 'casse' ? 'LYRIC 歌词秀' : '歌词秀'}</span>
               <span style={{ fontSize: 10.5, color: '#b7bff0' }}>{isLive ? '电台无歌词' : ''}</span>
               <div className="sk-win-btns">
                 <button className="sk-wb" title="展开大歌词秀（占用右侧一整列）"
@@ -3266,7 +3272,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         {/* ── 播放列表 ── */}
         <section className="sk-panel sk-pl">
           <div className="sk-title">
-            <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' ? 'PLAYLIST 播放列表' : '播放列表'}</span>
+            <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' || skinTheme === 'casse' ? 'PLAYLIST 播放列表' : '播放列表'}</span>
             <span style={{ fontSize: 10.5, color: '#b7bff0' }}>
               {tab === 'local' ? localTracks.length : tab === 'library' ? lib.length : tab === 'queue' ? queue.list.length : shown.length} 首
             </span>
@@ -3341,7 +3347,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
         {showLrc && (
           <section className="sk-panel sk-lyr">
             <div className="sk-title">
-              <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' ? 'LYRIC 歌词秀' : '歌词秀'}</span>
+              <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' || skinTheme === 'casse' ? 'LYRIC 歌词秀' : '歌词秀'}</span>
               <span style={{ fontSize: 10.5, color: '#b7bff0' }}>{isLive ? '电台无歌词' : ''}</span>
               <div className="sk-win-btns">
                 <button className="sk-wb" title="歌词字号缩小（也可 Ctrl+滚轮）"

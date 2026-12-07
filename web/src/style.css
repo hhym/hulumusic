@@ -3052,3 +3052,137 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 /* 播放条右侧的「歌词界面」按钮：音符符号 ♫（3.3.67 起用字形而不是彩色 emoji，跟着主题变色） */
 .dpb-lrcbtn span{font-size:16px;line-height:1;font-weight:600}
 .dpb-lrcbtn:hover span{color:var(--acc)}
+
+/* ══════════════════════════════════════════════════════
+   第九套：磁带机（data-skin="casse"）
+   深灰塑料机身 + 米色纸标 + 琥珀字。频谱位置换成一盘自绘卡带（cassette.tsx），
+   下面这几个 --cas-* 变量就是 canvas 的调色板，改这里等于换壳。
+   ══════════════════════════════════════════════════════ */
+.skin[data-skin="casse"]{
+  --cas-acc:#f0a03c; --cas-shell-hi:#3d434a; --cas-shell-lo:#191c20;
+  --cas-ink:#1b1e21; --cas-label:#f3eddc; --cas-tape:#2b231d;
+  background:#0b0c0e}
+.skin[data-skin="casse"] .skin-page{background:linear-gradient(180deg,#15181b 0%,#0d0f11 55%,#08090a 100%)}
+.skin[data-skin="casse"] .sk-panel{
+  background:linear-gradient(180deg,#35393f 0%,#262a2f 45%,#1a1d21 100%);
+  border-color:#050607;color:#ddd6c8;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 -1px 0 rgba(0,0,0,.75),0 3px 12px rgba(0,0,0,.55)}
+.skin[data-skin="casse"] .sk-title{
+  background:linear-gradient(180deg,#41474e 0%,#282d33 52%,#1a1e22 100%);
+  border-bottom-color:#050607;color:#eadfc8;text-shadow:0 1px 1px rgba(0,0,0,.8);letter-spacing:.04em}
+.skin[data-skin="casse"] .sk-title .sk-time{color:#ffb347;font-weight:700;letter-spacing:.08em;
+  text-shadow:0 0 7px rgba(255,170,60,.55);font-variant-numeric:tabular-nums}
+.skin[data-skin="casse"] .sk-ver{color:#8b806c;font-size:10.5px}
+.skin[data-skin="casse"] .sk-wb{
+  background:linear-gradient(180deg,#6b727a,#454b51 58%,#2c3136);border-color:#14171a;color:#dfd3bb;text-shadow:none}
+.skin[data-skin="casse"] .sk-wb:active{background:linear-gradient(180deg,#5a6169,#34393e)}
+.skin[data-skin="casse"] .sk-skin-sw{background:linear-gradient(180deg,#6b727a,#454b51 58%,#2c3136);
+  border-color:#14171a;color:#dfd3bb}
+
+/* 主窗口：卡带占满整个宽度，信息条改横排 */
+.skin[data-skin="casse"] .sk-body{flex-direction:column;gap:6px;padding:8px 9px 2px}
+.skin[data-skin="casse"] .sk-casse{position:relative;width:100%;aspect-ratio:1000/643;display:block;
+  border-radius:4px;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 0%,#2b3036 0%,#14171a 62%,#0c0e10 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),inset 0 8px 18px rgba(0,0,0,.55)}
+.skin[data-skin="casse"] .sk-casse canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.skin[data-skin="casse"] .sk-side{width:auto;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;
+  align-items:center;gap:6px 12px}
+.skin[data-skin="casse"] .sk-line{flex:1 1 auto;min-width:0;font-size:11.5px;color:#c9c0ae;gap:5px}
+.skin[data-skin="casse"] .sk-line .k{color:#8b806c;font-size:10.5px;letter-spacing:.04em}
+.skin[data-skin="casse"] .sk-line .v{color:#eadfc8}
+.skin[data-skin="casse"] .sk-status{font-size:10.5px;color:#a2957c;white-space:nowrap}
+.skin[data-skin="casse"] .sk-led{background:#ffb347;box-shadow:0 0 7px rgba(255,170,60,.8)}
+.skin[data-skin="casse"] .sk-led.off{background:#3a352c;box-shadow:none}
+.skin[data-skin="casse"] .sk-mini-btns{margin-top:0;gap:3px}
+.skin[data-skin="casse"] .sk-mini-btns button{
+  background:linear-gradient(180deg,#6b727a,#454b51 55%,#2c3136);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-mini-btns button.on{
+  background:linear-gradient(180deg,#ffc978,#e79a2e 55%,#a86a12);color:#231402;border-color:#6d4406}
+
+/* 进度条 */
+.skin[data-skin="casse"] .sk-seek .tt{color:#a2957c;font-variant-numeric:tabular-nums}
+.skin[data-skin="casse"] .sk-seek input{background:linear-gradient(180deg,#08090b,#15181b);border-color:#050607}
+.skin[data-skin="casse"] .sk-seek input::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#f6f2e6,#c8c0ad 55%,#8b8474);border-color:#3a352c}
+.skin[data-skin="casse"] .sk-seek .tt:first-child{color:#ffb347}
+
+/* 走带按钮：金属圆键，播放键琥珀 */
+.skin[data-skin="casse"] .sk-ctl{
+  background:radial-gradient(circle at 50% 20%,#767d85,#41474e 55%,#22262b);
+  border-color:#0d0f12;color:#e2d7bf;box-shadow:inset 0 2px 0 rgba(255,255,255,.28),0 2px 4px rgba(0,0,0,.55)}
+.skin[data-skin="casse"] .sk-ctl:hover{color:#fff3dc}
+.skin[data-skin="casse"] .sk-ctl.play{
+  background:radial-gradient(circle at 50% 20%,#ffd79a,#f0a03c 55%,#9c6210);color:#2a1700}
+.skin[data-skin="casse"] .sk-pl-btn{
+  background:linear-gradient(180deg,#6b727a,#454b51 55%,#2c3136);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-vol input{background:#08090b;border-color:#050607}
+.skin[data-skin="casse"] .sk-vol input::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#f6f2e6,#c8c0ad 55%,#8b8474);border-color:#3a352c}
+
+/* 均衡器 */
+.skin[data-skin="casse"] .sk-eq-on button{
+  background:linear-gradient(180deg,#6b727a,#454b51 55%,#2c3136);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-eq-on button.on{
+  background:linear-gradient(180deg,#ffc978,#e79a2e 55%,#a86a12);color:#231402;border-color:#6d4406}
+.skin[data-skin="casse"] .sk-eq-row .lab{color:#8b806c}
+.skin[data-skin="casse"] .sk-eq-row input{background:#08090b;border-color:#050607}
+.skin[data-skin="casse"] .sk-eq-row input::-webkit-slider-thumb{
+  background:linear-gradient(180deg,#f6f2e6,#c8c0ad 55%,#8b8474);border-color:#3a352c}
+.skin[data-skin="casse"] .sk-eq-faders{background:linear-gradient(180deg,#0a0b0d,#13161a);border-color:#1e2228}
+.skin[data-skin="casse"] .sk-eq-faders .scale{color:#8b806c}
+.skin[data-skin="casse"] .sk-fader .track{background:linear-gradient(180deg,#171a1e,#08090b);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.85)}
+.skin[data-skin="casse"] .sk-fader .knob{
+  background:linear-gradient(180deg,#f4f0e4,#c2baa7 55%,#847d6d);border-color:#3a352c;box-shadow:0 1px 3px rgba(0,0,0,.7)}
+
+/* 播放列表工具条 */
+.skin[data-skin="casse"] .sk-tools{background:linear-gradient(180deg,#2c3136,#1c2024);border-bottom-color:#050607}
+.skin[data-skin="casse"] .sk-tools button{
+  background:linear-gradient(180deg,#6b727a,#4a5056 55%,#31363b);border-color:#14171a;color:#dfd3bb;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.skin[data-skin="casse"] .sk-tools button.on{
+  background:linear-gradient(180deg,#ffc978,#e79a2e 55%,#a86a12);color:#231402}
+.skin[data-skin="casse"] .sk-tools .sk-search input{background:#08090b;border-color:#3a352c;color:#eadfc8}
+.skin[data-skin="casse"] .sk-tools .sk-search input::placeholder{color:#6f6658}
+
+/* 歌词秀 */
+.skin[data-skin="casse"] .sk-lyr-body{
+  background:linear-gradient(180deg,#0c0e10 0%,#090a0c 60%,#060708 100%);color:#c9c0ae}
+.skin[data-skin="casse"] .sk-lyr-body .song{color:#f6f0e0;font-weight:600;text-shadow:0 0 9px rgba(255,170,60,.35)}
+.skin[data-skin="casse"] .sk-lyr-body .meta{color:#8b806c}
+.skin[data-skin="casse"] .sk-lyr-body .ln{color:#7c7466}
+.skin[data-skin="casse"] .sk-lyr-body .ln.on{color:#ffd9a0;font-weight:600;text-shadow:0 0 10px rgba(255,170,60,.55)}
+.skin[data-skin="casse"] .sk-lyr-body .none{color:#7c7466}
+.skin[data-skin="casse"] .kara .krow.now{color:#7c7466}
+.skin[data-skin="casse"] .kara .krow.now .kfill{color:#ffd9a0;text-shadow:0 0 12px rgba(255,170,60,.6)}
+.skin[data-skin="casse"] .kara .krow.next{color:#5d5749}
+.skin[data-skin="casse"] .sk-lyr-body .ln.on .kbase{color:#7c7466}
+.skin[data-skin="casse"] .sk-lyr-body .ln.on .kfill{color:#ffd9a0;text-shadow:0 0 10px rgba(255,170,60,.55)}
+
+/* 列表行 */
+.skin[data-skin="casse"] .main,.skin[data-skin="casse"] .sk-pl .main{color:#c9c0ae;background:#0b0c0e}
+.skin[data-skin="casse"] .head h1{color:#f6f0e0}
+.skin[data-skin="casse"] .head p,.skin[data-skin="casse"] .err{color:#a2957c}
+.skin[data-skin="casse"] .thead{color:#8b806c;border-bottom-color:rgba(240,160,60,.24)}
+.skin[data-skin="casse"] .row{color:#c9c0ae}
+.skin[data-skin="casse"] .row:hover{background:rgba(240,160,60,.12)}
+.skin[data-skin="casse"] .row.on{background:rgba(240,160,60,.22)}
+.skin[data-skin="casse"] .row .name{color:#f6f0e0}
+.skin[data-skin="casse"] .row .ca,.skin[data-skin="casse"] .row .cb,.skin[data-skin="casse"] .sub{color:#8b806c}
+.skin[data-skin="casse"] .idx{color:#ffb347;border-color:#5c4620;background:rgba(240,160,60,.10)}
+.skin[data-skin="casse"] .tag{color:#ffb347;border-color:#5c4620}
+.skin[data-skin="casse"] .dur{color:#8b806c}
+.skin[data-skin="casse"] .empty{color:#6f6658}
+.skin[data-skin="casse"] .cover{background-color:#1b1e21}
+.skin[data-skin="casse"] .set-page,.skin[data-skin="casse"] .plugins-page,
+.skin[data-skin="casse"] .local-page,.skin[data-skin="casse"] .q-group{
+  --panel:rgba(240,160,60,.07); --bg:transparent; --txt:#c9c0ae; --dim:#8b806c;
+  --line:rgba(240,160,60,.26); --hover:rgba(240,160,60,.12); --input:#08090b; --cover:#1b1e21;
+}
+
+/* 单列（窄窗）时卡带缩一点，别把主窗口撑太高 */
+.skin[data-skin="casse"] .skin-page.one-col .sk-casse{max-width:520px;margin:0 auto}
