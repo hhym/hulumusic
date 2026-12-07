@@ -11352,7 +11352,7 @@ function PluginsPage({
     }) : null]
   });
 }
-const AUDIO_VERSION = "1.0.11";
+const AUDIO_VERSION = "1.0.12";
 const DW$1 = 1e3;
 const DH$1 = 643;
 const HUB_L = 293;
@@ -11954,7 +11954,7 @@ function Cd(p2) {
       ctx.fillStyle = "rgba(90,98,106,.30)";
       ctx.font = `500 ${Math.round(20 * s)}px ${FONT}`;
       ctx.textAlign = "center";
-      ctx.fillText("AUDIO 1.0.11", gx(500), gy(972));
+      ctx.fillText("AUDIO 1.0.12", gx(500), gy(972));
       ctx.textAlign = "left";
     };
     function hexA2(hex, a) {
@@ -12125,25 +12125,28 @@ function NowPlaying(p2) {
       className: "np-body",
       children: [/* @__PURE__ */ jsxs("div", {
         className: "np-left",
-        children: [view === "tape" ? /* @__PURE__ */ jsx(Cassette, {
-          title: p2.cur ? p2.cur.name : "",
-          artist: p2.cur ? p2.cur.artist || "\u672A\u77E5\u6B4C\u624B" : "",
-          pos: p2.pos,
-          dur: p2.dur || (p2.cur ? p2.cur.duration : 0),
-          playing: p2.playing
-        }) : view === "cd" ? /* @__PURE__ */ jsx(Cd, {
-          title: p2.cur ? p2.cur.name : "",
-          artist: p2.cur ? p2.cur.artist || "\u672A\u77E5\u6B4C\u624B" : "",
-          pos: p2.pos,
-          dur: p2.dur || (p2.cur ? p2.cur.duration : 0),
-          playing: p2.playing
-        }) : /* @__PURE__ */ jsx("div", {
-          className: "np-cover",
-          style: ((_b = p2.cur) == null ? void 0 : _b.cover) ? {
-            backgroundImage: `url("${p2.cur.cover}"), ${COVER_GRAD}`
-          } : {
-            background: COVER_GRAD
-          }
+        children: [/* @__PURE__ */ jsx("div", {
+          className: "np-art",
+          children: view === "tape" ? /* @__PURE__ */ jsx(Cassette, {
+            title: p2.cur ? p2.cur.name : "",
+            artist: p2.cur ? p2.cur.artist || "\u672A\u77E5\u6B4C\u624B" : "",
+            pos: p2.pos,
+            dur: p2.dur || (p2.cur ? p2.cur.duration : 0),
+            playing: p2.playing
+          }) : view === "cd" ? /* @__PURE__ */ jsx(Cd, {
+            title: p2.cur ? p2.cur.name : "",
+            artist: p2.cur ? p2.cur.artist || "\u672A\u77E5\u6B4C\u624B" : "",
+            pos: p2.pos,
+            dur: p2.dur || (p2.cur ? p2.cur.duration : 0),
+            playing: p2.playing
+          }) : /* @__PURE__ */ jsx("div", {
+            className: "np-cover",
+            style: ((_b = p2.cur) == null ? void 0 : _b.cover) ? {
+              backgroundImage: `url("${p2.cur.cover}"), ${COVER_GRAD}`
+            } : {
+              background: COVER_GRAD
+            }
+          })
         }), /* @__PURE__ */ jsx("div", {
           className: "np-title",
           children: p2.cur ? p2.cur.name : "\u672A\u5728\u64AD\u653E"
@@ -21841,6 +21844,9 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .np-cover{width:100%;aspect-ratio:1/1;height:auto;border-radius:14px;background-color:rgba(255,255,255,.06);
   background-position:center;background-size:cover;background-repeat:no-repeat;
   box-shadow:0 26px 60px rgba(6,10,26,.5)}
+.np-art{width:100%;aspect-ratio:1/1;height:auto;display:flex;align-items:flex-end;justify-content:center;flex:0 0 auto}
+.np-art>.np-cover,.np-art>.np-cd{width:100%;flex:0 0 auto}
+.np-art>.np-tape{width:100%;flex:0 0 auto}
 .np-tape,.np-cd{overflow:hidden;position:relative}
 .np-tape{aspect-ratio:1000/643}
 .np-cd{aspect-ratio:1/1}

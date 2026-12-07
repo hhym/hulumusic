@@ -300,7 +300,7 @@ export default function Cd(p: Props) {
       ctx.fillStyle = 'rgba(90,98,106,.30)'
       ctx.font = `500 ${Math.round(20 * s)}px ${FONT}`
       ctx.textAlign = 'center'
-      ctx.fillText('AUDIO 1.0.11', gx(500), gy(972))
+      ctx.fillText('AUDIO 1.0.12', gx(500), gy(972))
       ctx.textAlign = 'left'
     }
 

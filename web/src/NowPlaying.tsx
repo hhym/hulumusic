@@ -82,6 +82,7 @@ export default function NowPlaying(p: Props) {
 
       <div className="np-body">
         <div className="np-left">
+          <div className="np-art">
           {view === 'tape' ? (
             <Cassette
               title={p.cur ? p.cur.name : ''}
@@ -104,6 +105,7 @@ export default function NowPlaying(p: Props) {
                  ? {backgroundImage: `url("${p.cur.cover}"), ${COVER_GRAD}`}
                  : {background: COVER_GRAD}} />
           )}
+          </div>
           <div className="np-title">{p.cur ? p.cur.name : '未在播放'}</div>
           <div className="np-artist">
             {p.cur ? (p.cur.artist || '未知歌手') + (p.cur.album ? ' — ' + p.cur.album : '') : '选一首歌开始'}

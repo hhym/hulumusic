@@ -634,6 +634,9 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .np-cover{width:100%;aspect-ratio:1/1;height:auto;border-radius:14px;background-color:rgba(255,255,255,.06);
   background-position:center;background-size:cover;background-repeat:no-repeat;
   box-shadow:0 26px 60px rgba(6,10,26,.5)}
+.np-art{width:100%;aspect-ratio:1/1;height:auto;display:flex;align-items:flex-end;justify-content:center;flex:0 0 auto}
+.np-art>.np-cover,.np-art>.np-cd{width:100%;flex:0 0 auto}
+.np-art>.np-tape{width:100%;flex:0 0 auto}
 .np-tape,.np-cd{overflow:hidden;position:relative}
 .np-tape{aspect-ratio:1000/643}
 .np-cd{aspect-ratio:1/1}
