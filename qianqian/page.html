@@ -11352,6 +11352,359 @@ function PluginsPage({
     }) : null]
   });
 }
+const DW = 1e3;
+const DH = 643;
+const HUB_L = 293;
+const HUB_R = 705;
+const HUB_Y = 285;
+const HUB_RAD = 107;
+const MAX_RAD = 250;
+const WIN_R = 156;
+const HUB_C = 1452;
+const TAPE_C = 1980;
+const TAU = Math.PI * 2;
+const clamp = (v2, a, b) => v2 < a ? a : v2 > b ? b : v2;
+const FONT = 'system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
+function rr(ctx, x2, y2, w2, h, r2) {
+  const k2 = Math.min(r2, w2 / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x2 + k2, y2);
+  ctx.lineTo(x2 + w2 - k2, y2);
+  ctx.quadraticCurveTo(x2 + w2, y2, x2 + w2, y2 + k2);
+  ctx.lineTo(x2 + w2, y2 + h - k2);
+  ctx.quadraticCurveTo(x2 + w2, y2 + h, x2 + w2 - k2, y2 + h);
+  ctx.lineTo(x2 + k2, y2 + h);
+  ctx.quadraticCurveTo(x2, y2 + h, x2, y2 + h - k2);
+  ctx.lineTo(x2, y2 + k2);
+  ctx.quadraticCurveTo(x2, y2, x2 + k2, y2);
+  ctx.closePath();
+}
+const readVar = (el2, name, fb2) => getComputedStyle(el2).getPropertyValue(name).trim() || fb2;
+function Cassette(p2) {
+  const box = react.exports.useRef(null);
+  const cv = react.exports.useRef(null);
+  const aL = react.exports.useRef(0);
+  const aR = react.exports.useRef(0);
+  const last = react.exports.useRef(0);
+  const raf = react.exports.useRef(0);
+  const live = react.exports.useRef(p2);
+  live.current = p2;
+  react.exports.useEffect(() => {
+    const el2 = box.current;
+    const canvas = cv.current;
+    if (!el2 || !canvas)
+      return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx)
+      return;
+    let W2 = 0, H2 = 0, dpr = 1;
+    const wheel = (x2, y2, packR, hubR, winR, ang, acc) => {
+      const pr = Math.max(packR, hubR * 1.02);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x2, y2, winR, 0, TAU);
+      ctx.clip();
+      if (pr > hubR * 1.04) {
+        const tape = ctx.createRadialGradient(x2, y2, hubR * 0.92, x2, y2, pr);
+        tape.addColorStop(0, "#2f2720");
+        tape.addColorStop(0.72, "#221b16");
+        tape.addColorStop(0.96, "#332a22");
+        tape.addColorStop(1, "#171310");
+        ctx.beginPath();
+        ctx.arc(x2, y2, pr, 0, TAU);
+        ctx.fillStyle = tape;
+        ctx.fill();
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.beginPath();
+        ctx.arc(x2, y2, hubR * 0.98, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(x2, y2, pr - Math.max(0.6, pr * 0.014), 0, TAU);
+        ctx.strokeStyle = "rgba(255,235,210,.10)";
+        ctx.lineWidth = Math.max(0.8, pr * 0.02);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.translate(x2, y2);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR, 0, TAU);
+      const hub = ctx.createLinearGradient(-hubR, -hubR, hubR, hubR);
+      hub.addColorStop(0, "#ffffff");
+      hub.addColorStop(0.5, "#eef1f3");
+      hub.addColorStop(1, "#c4ccd1");
+      ctx.fillStyle = hub;
+      ctx.fill();
+      ctx.lineWidth = Math.max(0.8, hubR * 0.02);
+      ctx.strokeStyle = "rgba(60,72,80,.35)";
+      ctx.stroke();
+      ctx.fillStyle = "rgba(112,124,132,.50)";
+      for (let i = 0; i < 6; i++) {
+        ctx.save();
+        ctx.rotate(i * Math.PI / 3);
+        rr(ctx, -hubR * 0.19, -hubR * 0.78, hubR * 0.38, hubR * 0.28, hubR * 0.09);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.38, 0, TAU);
+      ctx.fillStyle = "#12171c";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, hubR * 0.84, -Math.PI * 0.66, -Math.PI * 0.44);
+      ctx.lineWidth = hubR * 0.13;
+      ctx.strokeStyle = acc;
+      ctx.lineCap = "round";
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(x2, y2, winR, 0, TAU);
+      ctx.fillStyle = "rgba(14,18,22,.11)";
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x2, y2, winR, Math.PI * 1.1, Math.PI * 1.4);
+      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.lineWidth = Math.max(1, hubR * 0.055);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x2, y2, winR, 0, TAU);
+      ctx.strokeStyle = "rgba(40,50,58,.28)";
+      ctx.lineWidth = Math.max(0.8, hubR * 0.03);
+      ctx.stroke();
+    };
+    const paint = () => {
+      const q2 = live.current;
+      const pct = q2.dur > 0 ? clamp(q2.pos / q2.dur, 0, 1) : 0;
+      const acc = readVar(el2, "--np-acc", "#7c8cff");
+      const dim = readVar(el2, "--np-dim", "rgba(200,208,230,.62)");
+      const panel = readVar(el2, "--np-track", "rgba(255,255,255,.08)");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W2, H2);
+      ctx.save();
+      rr(ctx, 0, 0, W2, H2, 14);
+      ctx.clip();
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H2);
+      bgGrad.addColorStop(0, panel);
+      bgGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W2, H2);
+      const glow = ctx.createRadialGradient(W2 * 0.5, H2 * 0.26, 0, W2 * 0.5, H2 * 0.26, W2 * 0.75);
+      glow.addColorStop(0, hexA(acc, 0.15));
+      glow.addColorStop(1, hexA(acc, 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W2, H2);
+      ctx.restore();
+      const cw = W2 * 0.92;
+      const ch2 = cw * DH / DW;
+      const cx = (W2 - cw) / 2;
+      const cy = (H2 - ch2) / 2 - H2 * 0.035;
+      const u2 = cw / DW;
+      const gx = (x2) => cx + x2 * u2;
+      const gy = (y2) => cy + y2 * u2;
+      ctx.save();
+      rr(ctx, cx - 10 * u2, cy - 10 * u2, cw + 20 * u2, ch2 + 20 * u2, 26 * u2);
+      ctx.fillStyle = "rgba(0,0,0,.20)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.12)";
+      ctx.lineWidth = Math.max(0.8, 1.4 * u2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,.45)";
+      ctx.shadowBlur = cw * 0.06;
+      ctx.shadowOffsetY = cw * 0.03;
+      rr(ctx, cx, cy, cw, ch2, 24 * u2);
+      ctx.fillStyle = "#dfe4e8";
+      ctx.fill();
+      ctx.restore();
+      const shell = ctx.createLinearGradient(0, cy, 0, cy + ch2);
+      shell.addColorStop(0, "#f6f8f9");
+      shell.addColorStop(0.42, "#e4e9eb");
+      shell.addColorStop(1, "#c6ced3");
+      rr(ctx, cx, cy, cw, ch2, 24 * u2);
+      ctx.fillStyle = shell;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, 2 * u2);
+      ctx.strokeStyle = "rgba(28,38,44,.32)";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(gx(48), gy(96));
+      ctx.lineTo(gx(DW - 48), gy(96));
+      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.lineWidth = Math.max(0.8, 1.6 * u2);
+      ctx.stroke();
+      for (const [sx, sy] of [[42, 42], [DW - 42, 42], [42, DH - 42], [DW - 42, DH - 42]]) {
+        ctx.beginPath();
+        ctx.arc(gx(sx), gy(sy), 15 * u2, 0, TAU);
+        ctx.fillStyle = "rgba(70,80,86,.16)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(gx(sx), gy(sy), 8.5 * u2, 0, TAU);
+        ctx.fillStyle = "rgba(70,80,86,.34)";
+        ctx.fill();
+      }
+      const packL = HUB_RAD + (1 - pct) * (MAX_RAD - HUB_RAD);
+      const packR = HUB_RAD + pct * (MAX_RAD - HUB_RAD);
+      wheel(gx(HUB_L), gy(HUB_Y), packL * u2, HUB_RAD * u2, WIN_R * u2, aL.current, acc);
+      wheel(gx(HUB_R), gy(HUB_Y), packR * u2, HUB_RAD * u2, WIN_R * u2, aR.current, acc);
+      const lx = gx(66), ly = gy(418);
+      const lw = (DW - 132) * u2, lh2 = 104 * u2;
+      rr(ctx, lx, ly, lw, lh2, 4 * u2);
+      ctx.fillStyle = "#fbfbf8";
+      ctx.fill();
+      ctx.lineWidth = Math.max(0.6, 1 * u2);
+      ctx.strokeStyle = "rgba(0,0,0,.18)";
+      ctx.stroke();
+      ctx.fillStyle = acc;
+      ctx.font = `700 ${Math.round(40 * u2)}px ${FONT}`;
+      ctx.textBaseline = "middle";
+      ctx.fillText("A", lx + 18 * u2, ly + lh2 * 0.54);
+      const tx = lx + 70 * u2;
+      const tw = lw - 90 * u2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(tx, ly, tw, lh2);
+      ctx.clip();
+      ctx.fillStyle = "#2b2f33";
+      ctx.font = `600 ${Math.round(40 * u2)}px ${FONT}`;
+      ctx.fillText(fit(ctx, q2.title || "\u672A\u5728\u64AD\u653E", tw), tx, ly + lh2 * 0.36);
+      ctx.fillStyle = "rgba(43,47,51,.60)";
+      ctx.font = `${Math.round(28 * u2)}px ${FONT}`;
+      ctx.fillText(fit(ctx, q2.artist || "\u672A\u77E5\u6B4C\u624B", tw), tx, ly + lh2 * 0.74);
+      ctx.restore();
+      const by = gy(DH - 74);
+      rr(ctx, gx(140), by - 30 * u2, (DW - 280) * u2, 74 * u2, 16 * u2);
+      ctx.fillStyle = "rgba(46,54,60,.13)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(46,54,60,.18)";
+      ctx.lineWidth = Math.max(0.6, u2);
+      ctx.stroke();
+      for (const [hx, hr] of [[292, 21], [500, 27], [708, 21]]) {
+        ctx.beginPath();
+        ctx.arc(gx(hx), by + 7 * u2, hr * u2, 0, TAU);
+        ctx.fillStyle = "rgba(46,54,60,.26)";
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(gx(hx), by + 7 * u2, hr * 0.48 * u2, 0, TAU);
+        ctx.fillStyle = "rgba(18,24,28,.45)";
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(60,70,76,.40)";
+      ctx.font = `600 ${Math.round(16 * u2)}px ${FONT}`;
+      ctx.textAlign = "right";
+      ctx.fillText("HULU", gx(DW - 46), gy(DH - 28) + 5 * u2);
+      ctx.textAlign = "left";
+      ctx.fillStyle = dim;
+      ctx.font = `${Math.round(Math.max(11, W2 * 0.032))}px ${FONT}`;
+      ctx.textAlign = "center";
+      const state = q2.playing ? "PLAY \u25B6" : q2.dur > 0 ? "PAUSE \u275A\u275A" : "STOP \u25A0";
+      ctx.fillText(state, W2 / 2, H2 * 0.955);
+      ctx.textAlign = "left";
+    };
+    const resize = () => {
+      const r2 = el2.getBoundingClientRect();
+      if (r2.width < 2)
+        return;
+      dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      W2 = r2.width;
+      H2 = r2.height;
+      canvas.width = Math.round(W2 * dpr);
+      canvas.height = Math.round(H2 * dpr);
+      canvas.style.width = W2 + "px";
+      canvas.style.height = H2 + "px";
+      paint();
+    };
+    const step = (t2) => {
+      const dt = last.current ? Math.min(0.1, (t2 - last.current) / 1e3) : 0;
+      last.current = t2;
+      const q2 = live.current;
+      if (q2.playing && q2.dur > 0) {
+        const pct = clamp(q2.pos / q2.dur, 0, 1);
+        aL.current = (aL.current + 36e4 / (HUB_C + TAPE_C * (1 - pct)) * dt) % 360;
+        aR.current = (aR.current + 36e4 / (HUB_C + TAPE_C * pct) * dt) % 360;
+      }
+      paint();
+    };
+    let stopped = false;
+    const loop = (t2) => {
+      if (stopped)
+        return;
+      step(t2);
+      if (!live.current.playing) {
+        raf.current = 0;
+        last.current = 0;
+        return;
+      }
+      raf.current = requestAnimationFrame(loop);
+    };
+    const start = () => {
+      if (raf.current || stopped)
+        return;
+      last.current = 0;
+      raf.current = requestAnimationFrame(loop);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(el2);
+    if (p2.playing)
+      start();
+    const id2 = window.setInterval(() => {
+      if (live.current.playing)
+        start();
+      else if (raf.current) {
+        cancelAnimationFrame(raf.current);
+        raf.current = 0;
+      }
+      paint();
+    }, 150);
+    return () => {
+      stopped = true;
+      ro.disconnect();
+      window.clearInterval(id2);
+      if (raf.current)
+        cancelAnimationFrame(raf.current);
+      raf.current = 0;
+    };
+  }, []);
+  return /* @__PURE__ */ jsx("div", {
+    ref: box,
+    className: "np-cover np-tape",
+    role: "img",
+    "aria-label": "\u78C1\u5E26\u89C6\u56FE",
+    children: /* @__PURE__ */ jsx("canvas", {
+      ref: cv
+    })
+  });
+}
+function fit(ctx, s, max) {
+  if (ctx.measureText(s).width <= max)
+    return s;
+  let t2 = s;
+  while (t2.length > 1 && ctx.measureText(t2 + "\u2026").width > max)
+    t2 = t2.slice(0, -1);
+  return t2 + "\u2026";
+}
+function hexA(c, a) {
+  const s = c.trim();
+  if (s.startsWith("#")) {
+    let h = s.slice(1);
+    if (h.length === 3)
+      h = h.split("").map((x2) => x2 + x2).join("");
+    const n2 = parseInt(h, 16);
+    if (isNaN(n2) || h.length !== 6)
+      return `rgba(124,140,255,${a})`;
+    return `rgba(${n2 >> 16 & 255},${n2 >> 8 & 255},${n2 & 255},${a})`;
+  }
+  const m2 = s.match(/rgba?\(([^)]+)\)/);
+  if (m2) {
+    const v2 = m2[1].split(",").map((x2) => x2.trim());
+    return `rgba(${v2[0]},${v2[1]},${v2[2]},${a})`;
+  }
+  return `rgba(124,140,255,${a})`;
+}
 const fmt$2 = (ms) => {
   if (!ms || !isFinite(ms) || ms < 0)
     return "0:00";
@@ -11362,6 +11715,7 @@ const COVER_GRAD = "linear-gradient(174deg,#3a4fc4 0%,#4a4ccb 20%,#6a57c1 46%,#a
 function NowPlaying(p2) {
   var _a, _b, _c;
   const LINE = 54;
+  const [view, setView] = react.exports.useState("cover");
   const lines = Array.isArray(p2.lyric) ? p2.lyric : [];
   const idx = p2.curIndex;
   const shift = react.exports.useMemo(() => {
@@ -11421,7 +11775,13 @@ function NowPlaying(p2) {
       className: "np-body",
       children: [/* @__PURE__ */ jsxs("div", {
         className: "np-left",
-        children: [/* @__PURE__ */ jsx("div", {
+        children: [view === "tape" ? /* @__PURE__ */ jsx(Cassette, {
+          title: p2.cur ? p2.cur.name : "",
+          artist: p2.cur ? p2.cur.artist || "\u672A\u77E5\u6B4C\u624B" : "",
+          pos: p2.pos,
+          dur: p2.dur || (p2.cur ? p2.cur.duration : 0),
+          playing: p2.playing
+        }) : /* @__PURE__ */ jsx("div", {
           className: "np-cover",
           style: ((_b = p2.cur) == null ? void 0 : _b.cover) ? {
             backgroundImage: `url("${p2.cur.cover}"), ${COVER_GRAD}`
@@ -11437,6 +11797,36 @@ function NowPlaying(p2) {
         }), /* @__PURE__ */ jsxs("div", {
           className: "np-ops",
           children: [/* @__PURE__ */ jsxs("button", {
+            className: "np-chip" + (view === "tape" ? " on" : ""),
+            onClick: () => setView((v2) => v2 === "tape" ? "cover" : "tape"),
+            title: "\u5207\u6362 \u5C01\u9762 / \u78C1\u5E26",
+            children: [/* @__PURE__ */ jsxs("svg", {
+              width: "13",
+              height: "13",
+              viewBox: "0 0 24 24",
+              fill: "none",
+              stroke: "currentColor",
+              strokeWidth: "1.7",
+              strokeLinejoin: "round",
+              children: [/* @__PURE__ */ jsx("rect", {
+                x: "2.2",
+                y: "6.4",
+                width: "19.6",
+                height: "11.2",
+                rx: "1.8"
+              }), /* @__PURE__ */ jsx("circle", {
+                cx: "8.4",
+                cy: "12",
+                r: "2.2"
+              }), /* @__PURE__ */ jsx("circle", {
+                cx: "15.6",
+                cy: "12",
+                r: "2.2"
+              }), /* @__PURE__ */ jsx("path", {
+                d: "M6.2 17.6h11.6"
+              })]
+            }), view === "tape" ? "\u78C1\u5E26" : "\u5C01\u9762"]
+          }), /* @__PURE__ */ jsxs("button", {
             className: "np-chip" + (p2.inLib ? " on" : ""),
             onClick: p2.onFav,
             disabled: !p2.cur,
@@ -21055,6 +21445,8 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .np-cover{width:100%;aspect-ratio:1/1;height:auto;border-radius:14px;background-color:rgba(255,255,255,.06);
   background-position:center;background-size:cover;background-repeat:no-repeat;
   box-shadow:0 26px 60px rgba(6,10,26,.5)}
+.np-tape{overflow:hidden;position:relative}
+.np-tape canvas{display:block;width:100%;height:100%}
 .np-title{margin-top:22px;font-size:26px;font-weight:600;letter-spacing:-.2px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .np-artist{margin-top:6px;font-size:13px;color:var(--np-dim);
