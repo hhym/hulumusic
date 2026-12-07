@@ -552,7 +552,16 @@ export default function App() {
   // 断点按物理像素判断会一直停在单列（用户看到的就是"没变化"）。
   // 两列时主区（左列）宽度：默认 230px，可拖中间的分隔条调整，记在 localStorage
   const [mainW, setMainW] = useState(() => {
-    try { const v = Number(localStorage.getItem('qqjt-main-w')); return Number.isFinite(v) && v >= 160 ? v : 230 } catch { return 230 }
+    try { const v = Number(localStorage.getItem('qqjt-main-w')); if (Number.isFinite(v) && v >= 160) return v } catch { /* 忽略 */ }
+    // 头一次进来（或没拖过分隔条）按皮肤给默认左列宽度：
+    // 磁带机的卡带是三横两竖的板块，230px 里只剩 210px 宽、纸标挤成两行，所以给宽一点。
+    try {
+      if (localStorage.getItem('qqjt-skin') === 'casse') {
+        const w = typeof window === 'undefined' ? 1200 : window.innerWidth
+        return Math.min(460, Math.max(300, Math.round(w * 0.34)))
+      }
+    } catch { /* 忽略 */ }
+    return 230
   })
   const mainWRef = useState({ v: 0 })[0]
   useEffect(() => { mainWRef.v = mainW }, [mainW])

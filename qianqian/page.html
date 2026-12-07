@@ -15841,10 +15841,18 @@ function App() {
   const [mainW, setMainW] = react.exports.useState(() => {
     try {
       const v2 = Number(localStorage.getItem("qqjt-main-w"));
-      return Number.isFinite(v2) && v2 >= 160 ? v2 : 230;
+      if (Number.isFinite(v2) && v2 >= 160)
+        return v2;
     } catch {
-      return 230;
     }
+    try {
+      if (localStorage.getItem("qqjt-skin") === "casse") {
+        const w2 = typeof window === "undefined" ? 1200 : window.innerWidth;
+        return Math.min(460, Math.max(300, Math.round(w2 * 0.34)));
+      }
+    } catch {
+    }
+    return 230;
   });
   const mainWRef = react.exports.useState({
     v: 0
