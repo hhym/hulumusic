@@ -210,7 +210,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.62'
+const BUILD_TAG = '3.3.63'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -1635,16 +1635,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
       if (!gone && st !== null) setDeskLrc(st)
     }
     try {
-      // 后端窗口可能还开着（刷新页面不会销毁它），先问一句，开着就直接认
+      // 桌面歌词默认关闭：启动只「跟着」已有的窗口状态，绝不自己开窗。
+      // （以前会照 qqjt-desklrc=1 自动恢复，看着像程序自己弹窗，现在改成用户点了才开。）
       deskLrcOpen(app).then((st) => {
-        if (gone) return
-        if (st === true) { setDeskLrc(true); return }
-        if (st === null && localStorage.getItem('qqjt-desklrc') !== '1') return
-        app.DeskLrc(true).then((r: any) => {
-          if (gone) return
-          const v = Array.isArray(r) ? r[0] : r
-          setDeskLrc(!!v)
-        }).catch(() => {})
+        if (!gone && st !== null) setDeskLrc(st)
       }).catch(() => {})
       window.addEventListener('focus', sync)
       if (app.SetAlwaysOnTop) setOntop(!!app.IsAlwaysOnTop?.())

@@ -15062,7 +15062,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.62";
+const BUILD_TAG = "3.3.63";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -16794,21 +16794,8 @@ function App() {
     };
     try {
       deskLrcOpen(app).then((st) => {
-        if (gone)
-          return;
-        if (st === true) {
-          setDeskLrc(true);
-          return;
-        }
-        if (st === null && localStorage.getItem("qqjt-desklrc") !== "1")
-          return;
-        app.DeskLrc(true).then((r2) => {
-          if (gone)
-            return;
-          const v2 = Array.isArray(r2) ? r2[0] : r2;
-          setDeskLrc(!!v2);
-        }).catch(() => {
-        });
+        if (!gone && st !== null)
+          setDeskLrc(st);
       }).catch(() => {
       });
       window.addEventListener("focus", sync);
