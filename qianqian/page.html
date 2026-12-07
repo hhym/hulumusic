@@ -15062,7 +15062,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.66";
+const BUILD_TAG = "3.3.67";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -19196,7 +19196,7 @@ function App() {
               title: "\u6B4C\u8BCD\u754C\u9762",
               children: /* @__PURE__ */ jsx("span", {
                 "aria-hidden": "true",
-                children: "\u{1F3B5}"
+                children: "\u266B"
               })
             }), /* @__PURE__ */ jsx("button", {
               onClick: () => setTab("queue"),
@@ -23470,8 +23470,9 @@ body.edge-resizing{cursor:ew-resize;user-select:none}
 .dnp-badge-img{padding:0;object-fit:cover;background:none;box-shadow:0 1px 4px rgba(16,24,40,.12)}
 .dnp-menu .dnp-sep{height:1px;margin:4px 6px;background:var(--line,rgba(0,0,0,.07))}
 
-/* 播放条右侧的「歌词界面」按钮：用音符 emoji 代替原来的 T 字图标 */
-.dpb-lrcbtn span{font-size:14px;line-height:1}
+/* 播放条右侧的「歌词界面」按钮：音符符号 ♫（3.3.67 起用字形而不是彩色 emoji，跟着主题变色） */
+.dpb-lrcbtn span{font-size:16px;line-height:1;font-weight:600}
+.dpb-lrcbtn:hover span{color:var(--acc)}
 
 </style>
 </head>

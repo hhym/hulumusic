@@ -210,7 +210,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.66'
+const BUILD_TAG = '3.3.67'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -3049,7 +3049,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               </div>
 
               <div className="dnp-right">
-                <button className="dpb-lrcbtn" onClick={() => setTab('lyric')} title="歌词界面"><span aria-hidden="true">🎵</span></button>
+                <button className="dpb-lrcbtn" onClick={() => setTab('lyric')} title="歌词界面"><span aria-hidden="true">♫</span></button>
                 <button onClick={() => setTab('queue')} title="播单"><Fi n="list" size={15} /></button>
               </div>
             </footer>
