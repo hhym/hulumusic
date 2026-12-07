@@ -7,6 +7,9 @@ import {useEffect, useRef} from 'react'
    3) 卷轴索引标跟着转，暂停时定格。
    所有形状都用 Canvas 矢量画，不依赖任何位图素材，因此随主题换色、零版权负担。 */
 
+// AUDIO 界面独立版本线，自 1.0.10 起版，与主程序 3.3.x 分开编号
+export const AUDIO_VERSION = '1.0.10'
+
 type Props = {
   title: string
   artist: string
@@ -316,6 +319,11 @@ export default function Cassette(p: Props) {
       ctx.textAlign = 'right'
       ctx.fillText('HULU', gx(DW - 46), gy(DH - 28) + 5 * u)
       ctx.textAlign = 'left'
+
+      // 版本烙印：AUDIO 1.0.10（左下角，跟机身同色，不抢视线）
+      ctx.fillStyle = 'rgba(60,70,76,.28)'
+      ctx.font = `500 ${Math.round(14 * u)}px ${FONT}`
+      ctx.fillText('AUDIO ' + AUDIO_VERSION, gx(46), gy(DH - 28) + 4 * u)
 
       // 走带状态
       ctx.fillStyle = dim

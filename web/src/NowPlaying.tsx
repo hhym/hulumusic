@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react'
-import Cassette from './Cassette'
+import Cassette, {AUDIO_VERSION} from './Cassette'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
 type LyricLine = {time: number; text: string}
@@ -100,7 +100,7 @@ export default function NowPlaying(p: Props) {
           <div className="np-ops">
             <button className={'np-chip' + (view === 'tape' ? ' on' : '')}
                     onClick={() => setView(v => v === 'tape' ? 'cover' : 'tape')}
-                    title="切换 封面 / 磁带">
+                    title={'切换 封面 / 磁带（AUDIO ' + AUDIO_VERSION + '）'}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
                 <rect x="2.2" y="6.4" width="19.6" height="11.2" rx="1.8" />
                 <circle cx="8.4" cy="12" r="2.2" />
