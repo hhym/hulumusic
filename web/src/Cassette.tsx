@@ -327,10 +327,10 @@ export default function Cassette(p: Props) {
 
       // 走带状态
       ctx.fillStyle = dim
-      ctx.font = `${Math.round(Math.max(11, W * 0.032))}px ${FONT}`
+      ctx.font = `${Math.round(Math.max(9, W * 0.027))}px ${FONT}`
       ctx.textAlign = 'center'
       const state = q.playing ? 'PLAY ▶' : (q.dur > 0 ? 'PAUSE ❚❚' : 'STOP ■')
-      ctx.fillText(state, W / 2, H * 0.955)
+      ctx.fillText(state, W / 2, H * 0.93)
       ctx.textAlign = 'left'
     }
 

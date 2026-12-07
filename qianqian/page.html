@@ -11602,10 +11602,10 @@ function Cassette(p2) {
       ctx.font = `600 ${Math.round(21 * u2)}px ${FONT$1}`;
       ctx.fillText("AUDIO " + AUDIO_VERSION, gx(46), gy(DH$1 - 24) + 4 * u2);
       ctx.fillStyle = dim;
-      ctx.font = `${Math.round(Math.max(11, W2 * 0.032))}px ${FONT$1}`;
+      ctx.font = `${Math.round(Math.max(9, W2 * 0.027))}px ${FONT$1}`;
       ctx.textAlign = "center";
       const state = q2.playing ? "PLAY \u25B6" : q2.dur > 0 ? "PAUSE \u275A\u275A" : "STOP \u25A0";
-      ctx.fillText(state, W2 / 2, H2 * 0.955);
+      ctx.fillText(state, W2 / 2, H2 * 0.93);
       ctx.textAlign = "left";
     };
     const resize = () => {
