@@ -15998,6 +15998,15 @@ function App() {
   };
   const applySkin = (s) => {
     setSkinTheme(s);
+    if (s === "casse" && mainWRef.v < 280) {
+      const w2 = Math.min(460, Math.max(300, Math.round((typeof window === "undefined" ? 1200 : window.innerWidth) * 0.34)));
+      mainWRef.v = w2;
+      setMainW(w2);
+      try {
+        localStorage.setItem("qqjt-main-w", String(w2));
+      } catch {
+      }
+    }
     try {
       localStorage.setItem("qqjt-skin", s);
     } catch {

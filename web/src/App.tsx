@@ -663,6 +663,14 @@ export default function App() {
   }
   const applySkin = (s: Skin) => {
     setSkinTheme(s)
+    // 切到磁带机时，如果左列还是没拖过的默认窄宽度，顺手放宽一点，
+    // 不然卡带只有 210px 宽、纸标折行，下面的列表也挤成竖排。
+    if (s === 'casse' && mainWRef.v < 280) {
+      const w = Math.min(460, Math.max(300, Math.round((typeof window === 'undefined' ? 1200 : window.innerWidth) * 0.34)))
+      mainWRef.v = w
+      setMainW(w)
+      try { localStorage.setItem('qqjt-main-w', String(w)) } catch { /* 忽略 */ }
+    }
     try { localStorage.setItem('qqjt-skin', s) } catch { /* 忽略 */ }
   }
   const pickTheme = (t: Theme) => {
