@@ -210,7 +210,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.64'
+const BUILD_TAG = '3.3.65'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -2659,8 +2659,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
           <div className="mygo-dragbar">
             <div className="mygo-bar-brand">
               <img className="mygo-bar-logo" src={appIconSrc} alt="" draggable={false} />
-              <b className="mygo-bar-title">千千静听</b>
-              <span className="mygo-bar-beta">BETA</span>
+              <b className="mygo-bar-title">葫芦音乐</b>
+              <span className="mygo-bar-beta">MUSIC</span>
             </div>
           </div>
           <div className="mygo-winctl">
