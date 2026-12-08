@@ -8,7 +8,7 @@ import {useEffect, useRef} from 'react'
    所有形状都用 Canvas 矢量画，不依赖任何位图素材，因此随主题换色、零版权负担。 */
 
 // AUDIO 界面独立版本线，自 1.0.10 起版，与主程序 3.3.x 分开编号
-export const AUDIO_VERSION = '1.0.12'
+export const AUDIO_VERSION = '1.0.13'
 
 type Props = {
   title: string
