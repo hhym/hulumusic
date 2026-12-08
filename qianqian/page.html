@@ -12251,10 +12251,16 @@ function NowPlaying(p2) {
         onClick: p2.onClose,
         title: "\u8FD4\u56DE (Esc)",
         "aria-label": "\u8FD4\u56DE",
-        children: /* @__PURE__ */ jsx("span", {
-          className: "np-back-tri",
+        children: /* @__PURE__ */ jsx("svg", {
+          className: "np-back-arrow",
+          viewBox: "0 0 24 24",
           "aria-hidden": "true",
-          children: "\u{1F53B}"
+          children: /* @__PURE__ */ jsx("path", {
+            d: "M5 9.5 L12 16.5 L19 9.5",
+            fill: "none",
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          })
         })
       }), /* @__PURE__ */ jsxs("div", {
         className: "np-crumb",
@@ -22456,16 +22462,18 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .np-top{position:relative;z-index:2;height:64px;flex:0 0 64px;display:flex;align-items:center;gap:14px;padding:0 28px;width:100%;max-width:1280px}
 /* 返回按钮（3.3.69 起）：正在播放页顶部正中，一整颗按钮完全透明，只有一个大号 🔻，
    没有底板、没有边框、没有圆角背景，悬停也不出底色 —— 只有符号自己轻轻上浮。 */
-.np-back{position:absolute;left:50%;top:2px;transform:translateX(-50%);
-  width:88px;height:40px;padding:0;border:0!important;outline:none;
+.np-back{position:absolute;left:50%;top:0;transform:translateX(-50%);
+  width:132px;height:54px;padding:0;border:0!important;outline:none;
   background:transparent!important;box-shadow:none!important;-webkit-appearance:none;
   display:flex;align-items:center;justify-content:center;cursor:pointer;
   transition:filter .16s}
-.np-back-tri{display:block;font-size:30px;line-height:1;
-  transition:transform .18s ease,filter .18s ease;filter:saturate(.85) brightness(1.02)}
+.np-back-arrow{display:block;width:46px;height:46px;
+  stroke:var(--np-txt);stroke-width:3.2;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.55));
+  transition:transform .18s ease,stroke .18s ease,filter .18s ease}
 .np-back:hover{background:transparent!important}
-.np-back:hover .np-back-tri{transform:translateY(-2px);filter:saturate(1) brightness(1.12)}
-.np-back:active .np-back-tri{transform:translateY(0)}
+.np-back:hover .np-back-arrow{transform:translateY(-3px);filter:drop-shadow(0 4px 9px rgba(0,0,0,.62))}
+.np-back:active .np-back-arrow{transform:translateY(0)}
 .np-back:focus{outline:none;background:transparent!important}
 .np-crumb{display:flex;flex-direction:column;gap:2px;min-width:0}
 .np-label{font-size:10px;letter-spacing:1.6px;color:var(--np-dim)}

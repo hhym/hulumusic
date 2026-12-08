@@ -66,10 +66,15 @@ export default function NowPlaying(p: Props) {
       ) : null}
 
       <header className="np-top">
-        {/* 返回：顶部正中的 🔻 大三角（收起正在播放页）。整颗按钮全透明，只有那个符号，
-            背景/边框一律不要，悬停时符号稍稍上浮。 */}
+        {/* 返回：顶部正中的大箭头（收起正在播放页）。改用矢量箭头而非 emoji ——
+            emoji 的字号在不同系统字体下渲染大小不一，还自带配色，容易在深色封面上糊掉。
+            这里固定 46px 线宽 3 的描边箭头，跟随主题文字色，再加一层暗投影保证在任何
+            封面上都看得见。整颗按钮仍全透明，只留符号本身。 */}
         <button className="np-back" onClick={p.onClose} title="返回 (Esc)" aria-label="返回">
-          <span className="np-back-tri" aria-hidden="true">🔻</span>
+          <svg className="np-back-arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 9.5 L12 16.5 L19 9.5" fill="none"
+                  strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
         <div className="np-crumb">
           <span className="np-label">NOW PLAYING</span>
