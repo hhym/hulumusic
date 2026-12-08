@@ -28,7 +28,7 @@ import {withTimeout as withTimeoutSignal, isCancelled} from './player/limit'
 import {withPoolCover, fallbackCover, coverFor, isPoolEnabled, setPoolEnabled} from './player/coverPool'
 import {playWithFallback} from './player/playChain'
 import Visualizer from './Visualizer'
-import CassetteDeck from './cassette'
+import CassetteDeck from './CassetteSkin'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
 type Chart = {id: string; name: string; cover: string; source: string}

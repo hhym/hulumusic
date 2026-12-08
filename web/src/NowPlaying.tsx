@@ -1,4 +1,6 @@
-import {useMemo} from 'react'
+import {useMemo, useState} from 'react'
+import Cassette, {AUDIO_VERSION} from './Cassette'
+import Cd from './Cd'
 
 type Track = {id: string; name: string; artist: string; album: string; cover: string; duration: number; source: string; plug?: string}
 type LyricLine = {time: number; text: string}
@@ -42,6 +44,9 @@ type Props = {
 
 export default function NowPlaying(p: Props) {
   const LINE = 54
+  const [view, setView] = useState<'cover' | 'tape' | 'cd'>('cover')
+  const NEXT: Record<'cover' | 'tape' | 'cd', 'cover' | 'tape' | 'cd'> = {cover: 'tape', tape: 'cd', cd: 'cover'}
+  const VIEW_NAME = {cover: '封面', tape: '磁带', cd: 'CD'}
   const lines = Array.isArray(p.lyric) ? p.lyric : []
   const idx = p.curIndex
 
@@ -75,15 +80,60 @@ export default function NowPlaying(p: Props) {
 
       <div className="np-body">
         <div className="np-left">
+          <div className="np-art">
+          {view === 'tape' ? (
+            <Cassette
+              title={p.cur ? p.cur.name : ''}
+              artist={p.cur ? (p.cur.artist || '未知歌手') : ''}
+              pos={p.pos}
+              dur={p.dur || (p.cur ? p.cur.duration : 0)}
+              playing={p.playing}
+            />
+          ) : view === 'cd' ? (
+            <Cd
+              title={p.cur ? p.cur.name : ''}
+              artist={p.cur ? (p.cur.artist || '未知歌手') : ''}
+              pos={p.pos}
+              dur={p.dur || (p.cur ? p.cur.duration : 0)}
+              playing={p.playing}
+            />
+          ) : (
           <div className="np-cover"
                style={p.cur?.cover
                  ? {backgroundImage: `url("${p.cur.cover}"), ${COVER_GRAD}`}
                  : {background: COVER_GRAD}} />
+          )}
+          </div>
           <div className="np-title">{p.cur ? p.cur.name : '未在播放'}</div>
           <div className="np-artist">
             {p.cur ? (p.cur.artist || '未知歌手') + (p.cur.album ? ' — ' + p.cur.album : '') : '选一首歌开始'}
           </div>
           <div className="np-ops">
+            <button className={'np-chip' + (view !== 'cover' ? ' on' : '')}
+                    onClick={() => setView(v => NEXT[v])}
+                    title={'切换 封面 / 磁带 / CD（AUDIO ' + AUDIO_VERSION + '）'}>
+              {view === 'tape' ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                  <rect x="2.2" y="6.4" width="19.6" height="11.2" rx="1.8" />
+                  <circle cx="8.4" cy="12" r="2.2" />
+                  <circle cx="15.6" cy="12" r="2.2" />
+                  <path d="M6.2 17.6h11.6" />
+                </svg>
+              ) : view === 'cd' ? (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="3.1" />
+                  <path d="M12 3a9 9 0 0 1 6.4 2.7" opacity=".55" />
+                </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
+                  <rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2" />
+                  <path d="M3.4 15.4l4.6-4.2 3.4 3 3.2-3.4 6 5.2" />
+                  <circle cx="9" cy="9.2" r="1.4" />
+                </svg>
+              )}
+              {VIEW_NAME[view]}
+            </button>
             <button className={'np-chip' + (p.inLib ? ' on' : '')} onClick={p.onFav} disabled={!p.cur}>
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
                 <path d="M12 19.4C7.2 16.2 4 13.4 4 10.1A3.9 3.9 0 0 1 12 8a3.9 3.9 0 0 1 8 2.1c0 3.3-3.2 6.1-8 9.3z" />

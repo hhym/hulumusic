@@ -8,3 +8,4 @@ web/dist/
 web/package.json.md5
 *.log
 .DS_Store
+web/node_modules
