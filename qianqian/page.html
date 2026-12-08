@@ -11390,19 +11390,10 @@ function NowPlaying(p2) {
         onClick: p2.onClose,
         title: "\u8FD4\u56DE (Esc)",
         "aria-label": "\u8FD4\u56DE",
-        children: /* @__PURE__ */ jsx("svg", {
-          viewBox: "0 0 24 24",
-          width: "26",
-          height: "26",
+        children: /* @__PURE__ */ jsx("span", {
+          className: "np-back-tri",
           "aria-hidden": "true",
-          children: /* @__PURE__ */ jsx("path", {
-            d: "M5 9l7 7 7-7",
-            fill: "none",
-            stroke: "currentColor",
-            strokeWidth: "1.6",
-            strokeLinecap: "round",
-            strokeLinejoin: "round"
-          })
+          children: "\u{1F53B}"
         })
       }), /* @__PURE__ */ jsxs("div", {
         className: "np-crumb",
@@ -21517,18 +21508,18 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
   filter:blur(80px) saturate(1.1);opacity:.22;
 }
 .np-top{position:relative;z-index:2;height:64px;flex:0 0 64px;display:flex;align-items:center;gap:14px;padding:0 28px;width:100%;max-width:1280px}
-/* 返回按钮：顶部正中、无底板（透明），只有一个 🔻 三角，悬停时稍微变亮 */
-  border:0!important;background:transparent!important;box-shadow:none!important;
-  color:var(--np-txt)!important;opacity:.55;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  font-size:15px;line-height:1;padding:0;transition:opacity .16s,transform .16s}
-/* 返回按钮：最上面正中、完全透明，只有一个 🔻 三角，悬停稍微变亮 */
-.np-back{position:absolute;left:50%;top:8px;transform:translateX(-50%);width:64px;height:26px;
-  border:0!important;background:transparent!important;box-shadow:none!important;outline:none;
-  color:var(--np-dim,#9aa3bd)!important;opacity:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
-  padding:0;transition:color .16s,-webkit-text-fill-color .16s;-webkit-appearance:none}
-.np-back svg{display:block;transition:transform .16s,opacity .16s;opacity:.85}
-.np-back:hover{background:transparent!important;color:var(--np-txt)!important}
-.np-back:hover svg{transform:translateY(1px);opacity:1}
+/* 返回按钮（3.3.69 起）：正在播放页顶部正中，一整颗按钮完全透明，只有一个大号 🔻，
+   没有底板、没有边框、没有圆角背景，悬停也不出底色 —— 只有符号自己轻轻上浮。 */
+.np-back{position:absolute;left:50%;top:2px;transform:translateX(-50%);
+  width:88px;height:40px;padding:0;border:0!important;outline:none;
+  background:transparent!important;box-shadow:none!important;-webkit-appearance:none;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  transition:filter .16s}
+.np-back-tri{display:block;font-size:30px;line-height:1;
+  transition:transform .18s ease,filter .18s ease;filter:saturate(.85) brightness(1.02)}
+.np-back:hover{background:transparent!important}
+.np-back:hover .np-back-tri{transform:translateY(-2px);filter:saturate(1) brightness(1.12)}
+.np-back:active .np-back-tri{transform:translateY(0)}
 .np-back:focus{outline:none;background:transparent!important}
 .np-crumb{display:flex;flex-direction:column;gap:2px;min-width:0}
 .np-label{font-size:10px;letter-spacing:1.6px;color:var(--np-dim)}
