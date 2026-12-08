@@ -2682,6 +2682,37 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               <span className="mygo-bar-beta">MUSIC</span>
             </div>
           </div>
+          {/* 3.3.68：标题栏右侧按参考图补一组「主界面 / 迷你界面 / 皮肤界面」切换按钮，
+              方框浅底、细边框、线性图标，当前所在的那一个高亮。 */}
+          <div className="mygo-mode-btns" style={{'--app-region': 'no-drag'} as any}>
+            <button className={'mygo-mode-btn' + (layout === 'desk' && !mini ? ' on' : '')}
+                    title="主界面（桌面布局）" onClick={() => switchLayout('desk')}>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"
+                   stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <rect x="2.5" y="3.5" width="11" height="9" rx="1.5" />
+                <path d="M6.5 3.5v9" />
+              </svg>
+            </button>
+            <button className={'mygo-mode-btn' + (mini ? ' on' : '')}
+                    title="迷你界面（贴桌面小条）" onClick={() => void toggleMini(true)}>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"
+                   stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M9.5 3.5h3v3" />
+                <path d="M12.5 3.5L9 7" />
+                <path d="M6.5 12.5h-3v-3" />
+                <path d="M3.5 12.5L7 9" />
+              </svg>
+            </button>
+            <button className={'mygo-mode-btn' + (layout === 'skin' && !mini ? ' on' : '')}
+                    title="皮肤界面（千千静听老界面）" onClick={() => switchLayout('skin')}>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none"
+                   stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M8 2.6l5.4 2.9-5.4 2.9-5.4-2.9z" />
+                <path d="M2.6 8.6L8 11.5l5.4-2.9" />
+                <path d="M2.6 11.4L8 14.3l5.4-2.9" />
+              </svg>
+            </button>
+          </div>
           <div className="mygo-winctl">
             <button className="mygo-win-btn" title="最小化" style={{'--app-region': 'no-drag'} as any}
                     onClick={minimizeApp}><Fi n="minus" size={13} /></button>

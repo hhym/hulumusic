@@ -2138,7 +2138,7 @@ body.mygo-frameless:has(.app.mini-mode){background:transparent}
 
 /* 标题栏照参考图：左边圆形 logo + 「千千静听」+ BETA 徽标，右边最小化/最大化/关闭。 */
 .mygo-dragbar{position:fixed;left:0;right:0;top:0;height:46px;display:flex;align-items:center;
-  padding:0 96px 0 12px;background:var(--panel);border-bottom:1px solid var(--line);
+  padding:0 208px 0 12px;background:var(--panel);border-bottom:1px solid var(--line);
   color:var(--txt);z-index:60;--app-region:drag}
 .mygo-bar-brand{display:flex;align-items:center;gap:9px;height:100%;min-width:0}
 .mygo-bar-logo{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;
@@ -2155,6 +2155,20 @@ body.mygo-frameless:has(.app.mini-mode){background:transparent}
   color:var(--dim);cursor:pointer;border-radius:6px;font-size:13px;line-height:1;padding:0}
 .mygo-win-btn:hover{background:var(--hover);color:var(--txt)}
 .mygo-win-btn.close:hover{background:#e04b3a;color:#fff}
+/* 标题栏右侧的三段界面切换（3.3.68，照参考图的方框按钮做）：主界面 / 迷你 / 皮肤。
+   三颗靠在一起，间距比窗口按钮略大，和右边那组窗口控制分开看。 */
+.mygo-mode-btns{position:fixed;top:0;right:118px;height:46px;display:flex;align-items:center;gap:6px;
+  z-index:70;--app-region:no-drag}
+.mygo-mode-btn{width:29px;height:29px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:6px;background:var(--hover);color:var(--txt);
+  cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.mygo-mode-btn:hover{border-color:var(--acc);color:var(--acc)}
+.mygo-mode-btn.on{border-color:var(--acc);color:var(--acc);
+  background:color-mix(in srgb,var(--acc) 14%,transparent)}
+@media (max-width:760px){
+  .mygo-mode-btns{right:112px;gap:4px}
+  .mygo-mode-btn{width:26px;height:26px}
+}
 
 /* 葫芦窗口（mygo-music 加装的皮肤/迷你窗口）：迷你卡的拖动交给 mygo 的
    --app-region，窗口自己就是 348×124，不需要前端再算位移。 */
