@@ -497,7 +497,8 @@ func localTrack(p string) Track {
 	}
 	// 文件名推出来的是兜底：有真标签就以标签为准（「01.flac」这类只有靠它）
 	album := filepath.Base(filepath.Dir(p))
-	if tg := readFileTags(p); tg.Title != "" || tg.Artist != "" || tg.Album != "" {
+	cover := ""
+	if tg := readFileTags(p); tg.Title != "" || tg.Artist != "" || tg.Album != "" || tg.HasCover {
 		if tg.Title != "" {
 			title = tg.Title
 		}
@@ -507,12 +508,17 @@ func localTrack(p string) Track {
 		if tg.Album != "" {
 			album = tg.Album
 		}
+		if tg.HasCover {
+			// 图不进索引，只记一个按需取图的地址；真解码发生在第一次上屏
+			cover = "/cover/loc?id=loc:" + base64.RawURLEncoding.EncodeToString([]byte(p))
+		}
 	}
 	return Track{
 		ID:     "loc:" + base64.RawURLEncoding.EncodeToString([]byte(p)),
 		Name:   title,
 		Artist: artist,
 		Album:  album,
+		Cover:  cover,
 		Source: "local",
 	}
 }

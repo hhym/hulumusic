@@ -1,6 +1,8 @@
 package qianqian
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"os"
 	"path/filepath"
@@ -31,18 +33,36 @@ type fileTags struct {
 	Album  string
 	Track  int
 	Year   string
+
+	// 封面：扫描曲库时只要知道「有没有」（HasCover），真取图是在封面上屏时
+	// 现读（Cover/CoverMIME 只有 wantCover 模式才填），免得 1658 首一次吃几 GB。
+	HasCover  bool
+	Cover     []byte
+	CoverMIME string
 }
 
 // readFileTags 按扩展名挑解析器。任何异常都返回空结构，绝不报错。
+// 只取文字字段，封面仅标记有没有（不占内存）。
 func readFileTags(p string) fileTags {
+	return parseTags(p, false)
+}
+
+// readFileWithCover 同上，但把封面数据一起读出来（封面上屏时用）。
+func readFileWithCover(p string) fileTags {
+	return parseTags(p, true)
+}
+
+func parseTags(p string, wantCover bool) fileTags {
 	ext := strings.ToLower(filepath.Ext(p))
 	switch ext {
 	case ".mp3", ".ape", ".wma", ".aac":
-		return readID3(p)
+		return readID3(p, wantCover)
 	case ".flac":
-		return readFLAC(p)
+		return readFLAC(p, wantCover)
 	case ".m4a", ".mp4", ".m4b":
-		return readMP4Tags(p)
+		return readMP4Tags(p, wantCover)
+	case ".ogg", ".oga", ".opus":
+		return readOgg(p, wantCover)
 	}
 	return fileTags{}
 }
@@ -71,7 +91,7 @@ func syncSafe(b []byte) int {
 	return int(b[0]&0x7f)<<21 | int(b[1]&0x7f)<<14 | int(b[2]&0x7f)<<7 | int(b[3]&0x7f)
 }
 
-func readID3(p string) fileTags {
+func readID3(p string, wantCover bool) fileTags {
 	var t fileTags
 	// 两段读：先看 10 字节头拿到标签区大小，只读需要的那一段。
 	// 1658 首歌一次性扫，能少读就少读。
@@ -81,8 +101,13 @@ func readID3(p string) fileTags {
 	}
 	size := syncSafe(tiny[6:10])
 	want := int64(10 + size)
-	if want > id3MaxScan {
-		want = id3MaxScan
+	cap := int64(id3MaxScan)
+	if wantCover {
+		// 取封面时放宽到 8MB：一张 1500×1500 的 JPEG 常见 300~800KB，APE 里更大
+		cap = 8 << 20
+	}
+	if want > cap {
+		want = cap
 	}
 	b := head(p, want)
 	if len(b) < 10 {
@@ -151,6 +176,16 @@ func readID3(p string) fileTags {
 			t.Track = parseTrackNo(id3Text(payload))
 		case "TYER", "TDRC", "TYE":
 			t.Year = firstFour(id3Text(payload))
+		case "APIC", "PIC":
+			if !t.HasCover {
+				if data, mt := id3Picture(payload, id == "PIC"); len(data) > 0 {
+					t.HasCover = true
+					t.CoverMIME = mt
+					if wantCover {
+						t.Cover = data
+					}
+				}
+			}
 		}
 		pos += hdr + fsz
 	}
@@ -235,9 +270,13 @@ func firstFour(s string) string {
 
 // ---------- FLAC ----------
 
-func readFLAC(p string) fileTags {
+func readFLAC(p string, wantCover bool) fileTags {
 	var t fileTags
-	b := head(p, id3MaxScan)
+	scan := int64(id3MaxScan)
+	if wantCover {
+		scan = 16 << 20
+	}
+	b := head(p, scan)
 	if len(b) < 8 || string(b[:4]) != "fLaC" {
 		return t
 	}
@@ -251,8 +290,19 @@ func readFLAC(p string) fileTags {
 		if sz < 0 || pos+sz > len(b) {
 			break
 		}
-		if typ == 4 {
-			parseVorbisComment(b[pos:pos+sz], &t)
+		switch typ {
+		case 4:
+			parseVorbisComment(b[pos:pos+sz], &t, wantCover)
+		case 6:
+			if !t.HasCover {
+				if data, mt := flacPicture(b[pos : pos+sz]); len(data) > 0 {
+					t.HasCover = true
+					t.CoverMIME = mt
+					if wantCover {
+						t.Cover = data
+					}
+				}
+			}
 		}
 		pos += sz
 		if last {
@@ -262,7 +312,7 @@ func readFLAC(p string) fileTags {
 	return t
 }
 
-func parseVorbisComment(b []byte, t *fileTags) {
+func parseVorbisComment(b []byte, t *fileTags, wantCover bool) {
 	pos := 0
 	readU32 := func() (int, bool) {
 		if pos+4 > len(b) {
@@ -318,15 +368,31 @@ func parseVorbisComment(b []byte, t *fileTags) {
 			if t.Year == "" {
 				t.Year = firstFour(v)
 			}
+		case "METADATA_BLOCK_PICTURE":
+			if !t.HasCover {
+				if blob, err := base64.StdEncoding.DecodeString(kv[eq+1:]); err == nil {
+					if data, mt := flacPicture(blob); len(data) > 0 {
+						t.HasCover = true
+						t.CoverMIME = mt
+						if wantCover {
+							t.Cover = data
+						}
+					}
+				}
+			}
 		}
 	}
 }
 
 // ---------- MP4 / M4A ----------
 
-func readMP4Tags(p string) fileTags {
+func readMP4Tags(p string, wantCover bool) fileTags {
 	var t fileTags
-	b := head(p, mp4HeadScan)
+	scan := int64(mp4HeadScan)
+	if wantCover {
+		scan = 16 << 20
+	}
+	b := head(p, scan)
 	if len(b) < 8 {
 		return t
 	}
@@ -349,6 +415,13 @@ func readMP4Tags(p string) fileTags {
 	}
 	if v := mp4Atom(moov, "trkn"); v != "" {
 		t.Track = parseTrackNo(v)
+	}
+	if data, mt := mp4Cover(moov); len(data) > 0 {
+		t.HasCover = true
+		t.CoverMIME = mt
+		if wantCover {
+			t.Cover = data
+		}
 	}
 	return t
 }
@@ -415,4 +488,171 @@ func cleanTag(s string) string {
 	}, s)
 	s = strings.Join(strings.Fields(s), " ")
 	return strings.TrimSpace(s)
+}
+
+// ---------- 封面 ----------
+
+// id3Picture 解 APIC（2.3/2.4）或 PIC（2.2）帧。
+// APIC: 编码(1) MIME(0结尾) 图片类型(1) 描述(按编码结尾) 数据
+// PIC : 编码(1) 图片格式(3，如 JPG) 图片类型(1) 描述(结尾) 数据
+func id3Picture(b []byte, pic bool) ([]byte, string) {
+	if len(b) < 4 {
+		return nil, ""
+	}
+	enc := b[0]
+	pos := 1
+	mime := "image/jpeg"
+	if pic {
+		if pos+3 > len(b) {
+			return nil, ""
+		}
+		f := strings.ToUpper(string(b[pos : pos+3]))
+		pos += 3
+		if f == "PNG" {
+			mime = "image/png"
+		}
+	} else {
+		end := bytes.IndexByte(b[pos:], 0)
+		if end < 0 {
+			return nil, ""
+		}
+		if s := strings.TrimSpace(string(b[pos : pos+end])); s != "" {
+			mime = s
+		}
+		pos += end + 1
+	}
+	// 图片类型 1 字节
+	if pos >= len(b) {
+		return nil, ""
+	}
+	pos++
+	// 描述：编码 0/3 是单字节 0 结尾，1/2 是双字节 0 结尾
+	if enc == 1 || enc == 2 {
+		for pos+1 < len(b) {
+			if b[pos] == 0 && b[pos+1] == 0 {
+				pos += 2
+				break
+			}
+			pos += 2
+		}
+	} else {
+		end := bytes.IndexByte(b[pos:], 0)
+		if end < 0 {
+			return nil, ""
+		}
+		pos += end + 1
+	}
+	if pos >= len(b) {
+		return nil, ""
+	}
+	return b[pos:], normImageMIME(mime)
+}
+
+// flacPicture 解 FLAC 的 PICTURE 块（也用于 VorbisComment 里的
+// METADATA_BLOCK_PICTURE，两者字节结构一样）。
+func flacPicture(b []byte) ([]byte, string) {
+	if len(b) < 8 {
+		return nil, ""
+	}
+	pos := 4 // 图片类型
+	mimeLen := int(binary.BigEndian.Uint32(b[pos : pos+4]))
+	pos += 4
+	if pos+mimeLen+4 > len(b) {
+		return nil, ""
+	}
+	mime := string(b[pos : pos+mimeLen])
+	pos += mimeLen
+	descLen := int(binary.BigEndian.Uint32(b[pos : pos+4]))
+	pos += 4
+	pos += descLen
+	// 宽 高 色深 色数 各 4 字节
+	pos += 16
+	if pos+4 > len(b) {
+		return nil, ""
+	}
+	dataLen := int(binary.BigEndian.Uint32(b[pos : pos+4]))
+	pos += 4
+	if dataLen <= 0 || pos+dataLen > len(b) {
+		return nil, ""
+	}
+	return b[pos : pos+dataLen], normImageMIME(mime)
+}
+
+// mp4Cover 取 ilst 里的 covr（可能有多张，取第一张）。
+func mp4Cover(moov []byte) ([]byte, string) {
+	s := string(moov)
+	idx := strings.Index(s, "covr")
+	if idx < 0 {
+		return nil, ""
+	}
+	rest := moov[idx+4:]
+	if len(rest) < 8 {
+		return nil, ""
+	}
+	sz := int(binary.BigEndian.Uint32(rest[:4]))
+	if sz < 16 || sz > len(rest) {
+		return nil, ""
+	}
+	box := rest[:sz]
+	if string(box[4:8]) != "data" || len(box) < 16 {
+		return nil, ""
+	}
+	// data: 4 字节 version/flags（最低字节是图片类型 13=jpeg 14=png）+ 4 字节 locale
+	kind := box[11]
+	mime := "image/jpeg"
+	switch kind {
+	case 14:
+		mime = "image/png"
+	case 27:
+		mime = "image/bmp"
+	}
+	return box[16:], mime
+}
+
+// normImageMIME 把标签里五花八门的写法收敛成浏览器认的两种，顺带补上 image/ 前缀。
+func normImageMIME(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	switch {
+	case strings.Contains(s, "png"):
+		return "image/png"
+	case strings.Contains(s, "bmp"):
+		return "image/bmp"
+	case strings.Contains(s, "webp"):
+		return "image/webp"
+	case strings.Contains(s, "gif"):
+		return "image/gif"
+	case strings.Contains(s, "jpeg"), strings.Contains(s, "jpg"):
+		return "image/jpeg"
+	case s == "":
+		return "image/jpeg"
+	}
+	return s
+}
+
+// ---------- OGG / Opus ----------
+
+// readOgg 解 Vorbis / Opus：两者的注释头就是一段 VorbisComment，
+// 前面分别是 "\x03vorbis" 和 "OpusTags"。直接在前 512KB 里找标记，
+// 比按页重组 packet 稳（分页、续页都不用管）。
+func readOgg(p string, wantCover bool) fileTags {
+	var t fileTags
+	scan := int64(512 << 10)
+	if wantCover {
+		scan = 16 << 20
+	}
+	b := head(p, scan)
+	if len(b) < 16 || string(b[:4]) != "OggS" {
+		return t
+	}
+	start := -1
+	if i := bytes.Index(b, []byte("OpusTags")); i >= 0 {
+		start = i + len("OpusTags")
+	} else if i := bytes.Index(b, []byte("\x03vorbis")); i >= 0 {
+		start = i + len("\x03vorbis")
+	}
+	if start < 0 || start >= len(b) {
+		return t
+	}
+	parseVorbisComment(b[start:], &t, wantCover)
+	return t
 }

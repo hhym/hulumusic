@@ -391,6 +391,19 @@ func (x API) OpenDataDir() (string, error) {
 	return v, errOf(e)
 }
 
+func (x API) RecordPlay(t any) ([]Track, error) {
+	list := x.App.RecordPlay(as[Track](t))
+	return HistToTracks(list), nil
+}
+
+func (x API) HistoryList() ([]Track, error) {
+	return HistToTracks(x.App.HistoryList()), nil
+}
+
+func (x API) ClearHistory() ([]Track, error) {
+	return HistToTracks(x.App.ClearHistory()), nil
+}
+
 func (x API) Diagnose() (DiagReport, error) {
 	return x.App.Diagnose(), nil
 }

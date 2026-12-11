@@ -212,7 +212,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.79'
+const BUILD_TAG = '3.3.80'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -269,7 +269,7 @@ function navIcon(page: string, raw: string): string {
   return 'search'
 }
 
-type Tab = 'home' | 'search' | 'library' | 'radio' | 'podcast' | 'local' | 'queue' | 'lyric' | 'plugins' | 'settings'
+type Tab = 'home' | 'search' | 'library' | 'radio' | 'podcast' | 'local' | 'recent' | 'queue' | 'lyric' | 'plugins' | 'settings'
 
 export default function App() {
   // 主题：记住用户选择；没存过就用浅色（默认），循环是 浅 → 护眼绿 → 橘黄 → 深青 → 深色 → 霓虹紫。
@@ -472,6 +472,9 @@ export default function App() {
   const eqRef = useRef<Equalizer | null>(null)
   const [eqOn, setEqOn] = useState(false)
   // 响度均衡：默认开。按曲目响度补/削到 -16 LUFS，存的只是每首一个数字。
+  // 最近播放（后端 history.json，切歌时自动记）
+  const [recent, setRecent] = useState<Track[]>([])
+  const [recentBusy, setRecentBusy] = useState(false)
   const [loudOn, setLoudOn] = useState<boolean>(() => localStorage.getItem('qqjt-loud') !== '0')
   const loudRef = useRef(loudOn)
   loudRef.current = loudOn
@@ -1219,6 +1222,8 @@ export default function App() {
       fadeTo(a, volume, 200)
       setPlaying(true)
       void applyLoudness(t.id, a.currentSrc || url)
+      // 记一笔播放历史。纯本地流水，失败了不影响播放
+      call<Track[]>('RecordPlay', t).then((list) => setRecent(toArr<Track>(list))).catch(() => {})
       // 自检：3 秒后已经缓冲好了但时间还在 0，说明这段流浏览器认了却不解码（进度条不动=没声音）
       const selfId = t.id
       window.setTimeout(() => {
@@ -1310,6 +1315,15 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
 
   // 队列切歌：shuffle 随机，否则首尾循环
   // 系统媒体键 / 任务栏播放信息（WebView2 认 navigator.mediaSession）
+  useEffect(() => {
+    if (tab !== 'recent') return
+    setRecentBusy(true)
+    call<Track[]>('HistoryList')
+      .then((list) => setRecent(toArr<Track>(list)))
+      .catch(() => {})
+      .finally(() => setRecentBusy(false))
+  }, [tab])
+
   useMediaSession({
     audio, cur, playing,
     onToggle: () => { hkGuard.current = Date.now(); toggle() },
@@ -2347,8 +2361,8 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     <main className="main" ref={mainRef}>
       <header className={"head hd-" + tab}>
         <div>
-          <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? (localSub === 'radio' ? '本地音乐 · 电台' : '本地音乐') : '乐库') : tab === 'queue' ? '播单' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
-          <p>{meta || (tab === 'home' ? '当前插件的首页，点卡片直接播' : tab === 'radio' ? (srcLocal ? '云端台表，点台即听' : '当前插件的电台，点台即听') : tab === 'podcast' ? '搜有声书、播客节目' : tab === 'local' ? (localInfo || '选一个音乐文件夹，扫出来的歌直接播（同名 .lrc 会当歌词）') : tab === 'queue' ? '正在放的 + 接下来要放的，点一下就能跳过去' : tab === 'plugins' ? '导入 MyGo / MusicFree 插件，扩展音源' : tab === 'settings' ? '偏好设置，改完记得点保存' : tab === 'lyric' ? '跟着唱，可切卡拉OK 大行 / 整段滚动' : '输入关键词开始搜索')}</p>
+          <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? (localSub === 'radio' ? '本地音乐 · 电台' : '本地音乐') : '乐库') : tab === 'queue' ? '播单' : tab === 'recent' ? '最近播放' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
+          <p>{meta || (tab === 'home' ? '当前插件的首页，点卡片直接播' : tab === 'radio' ? (srcLocal ? '云端台表，点台即听' : '当前插件的电台，点台即听') : tab === 'podcast' ? '搜有声书、播客节目' : tab === 'local' ? (localInfo || '选一个音乐文件夹，扫出来的歌直接播（同名 .lrc 会当歌词）') : tab === 'queue' ? '正在放的 + 接下来要放的，点一下就能跳过去' : tab === 'recent' ? '按最近听过的顺序排，同一首只留一条、记次数' : tab === 'plugins' ? '导入 MyGo / MusicFree 插件，扩展音源' : tab === 'settings' ? '偏好设置，改完记得点保存' : tab === 'lyric' ? '跟着唱，可切卡拉OK 大行 / 整段滚动' : '输入关键词开始搜索')}</p>
         </div>
         {err && <div className="err">{err}</div>}
         {needLogin.length > 0 && (
@@ -2543,6 +2557,39 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                   : localInfo
                   ? localInfo + '。没识别到音频文件？确认歌就在这个文件夹里（支持 mp3 / flac / m4a / aac / wav / ogg / opus / wma / ape）。'
                   : '还没扫到歌。点上面的按钮挑一个放音乐的文件夹。'}
+            </div>
+          )}
+        </div>
+      ) : tab === 'recent' ? (
+        <div className="local-page">
+          <div className="local-head">
+            <span className="dir-chip">{recent.length} 条</span>
+            <button className="ghost-btn" disabled={!recent.length}
+                    onClick={() => { call<Track[]>('ClearHistory').then(() => setRecent([])).catch(() => {}) }}>
+              清空历史
+            </button>
+            <span className="dir-chip" title="历史只记歌名和来源，不含播放进度与本地路径">{recentBusy ? '读取中…' : '本地记录'}</span>
+          </div>
+          {!recent.length ? (
+            <div className="dlp-none">{recentBusy ? '读取中…' : '还没有播放记录，随便放一首就记下来了'}</div>
+          ) : (
+            <div className="list">
+              {recent.map((t, i) => (
+                <div key={t.id} className={'row' + (cur?.id === t.id ? ' on' : '')}>
+                  <button className="idx" onClick={() => play(t)}>
+                    {playing && cur?.id === t.id ? <Fi n="pause-solid" size={13} fill sw={0} /> : <Fi n="play-solid" size={13} fill sw={0} />}
+                  </button>
+                  <div className="cover" style={withPoolCover(t).cover ? {backgroundImage: `url(${withPoolCover(t).cover})`} : undefined} />
+                  <div className="info">
+                    <div className="name">{t.name}</div>
+                    <div className="ca">{t.artist || '未知艺人'}</div>
+                    <div className="cb">{t.album || ''}</div>
+                  </div>
+                  <span className="tag">{t.source === 'local' ? '本地' : t.source === 'plugin' ? '插件' : t.source || '—'}</span>
+                  <span className="dur" title={'第 ' + (i + 1) + ' 条'}>{i + 1}</span>
+                  <button className={'heart' + (lib.some((x) => x.id === t.id) ? ' on' : '')} onClick={() => fav(t)}>♥</button>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -2944,6 +2991,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 <>
               <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}>
                 <span className="dn-ico"><Fi n="list" size={14} /></span><span className="dn-lab">播单</span><em>{queue.list.length}</em>
+              </button>
+              <button className={tab === 'recent' ? 'on' : ''} onClick={() => setTab('recent')}>
+                <span className="dn-ico"><Fi n="time" size={14} /></span><span className="dn-lab">最近</span><em>{recent.length}</em>
               </button>
               <button className={tab === 'local' ? 'on' : ''} onClick={openLocal}>
                 <span className="dn-ico"><Fi n="folder" size={14} /></span><span className="dn-lab">乐库</span><em>{localTracks.length}</em>
@@ -3465,6 +3515,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             <button className={tab === 'local' ? 'on' : ''}
                     onClick={() => { setTab('local'); G()?.LocalDirs?.().then((d: any) => setLocalDirs(Array.isArray(d) ? d.map(String) : [])).catch(() => {}) }}><Fi n="folder" size={12} /><span>乐库</span></button>
             <button className={tab === 'queue' ? 'on' : ''} onClick={() => setTab('queue')}><Fi n="list" size={12} /><span>播单</span></button>
+            <button className={tab === 'recent' ? 'on' : ''} onClick={() => setTab('recent')}><Fi n="time" size={12} /><span>最近</span></button>
             <div className="sk-search">
               <Fi n="search" size={12} />
               <input value={q} placeholder="搜歌、歌手" onChange={(e) => setQ(e.target.value)}
