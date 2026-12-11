@@ -268,21 +268,30 @@ func runApp() {
 				bootLog("page handle 是 nil，无法回读")
 				return
 			}
-			v, err := page.Eval("document.location.href + '|' + document.body.innerHTML.length")
-			bootLog("加载后状态: %v err=%v", v, err)
-			bad := err != nil
-			if s, ok := v.(string); ok {
-				if strings.Contains(s, "about:blank") || strings.HasSuffix(s, "|0") {
-					bad = true
+			// 探针必须自己容错：document.body 在页面还没解析出 body 时是 null，
+			// 直接取 .innerHTML 会抛 JS 异常，日志里就出现「Cannot read properties of
+			// null (reading 'innerHTML')」，然后被误判成"页面没起来"去走回退。
+			const probe = `(function(){var b=document.body;return document.location.href+'|'+(b?b.innerHTML.length:-1);})()`
+			// 只探两次：第一次可能正好卡在解析中，1.2 秒后再确认一次才下结论。
+			var last string
+			for attempt := 1; attempt <= 2; attempt++ {
+				v, err := page.Eval(probe)
+				if s, ok := v.(string); ok {
+					last = s
+				}
+				bootLog("加载后状态(第 %d 次): %v err=%v", attempt, v, err)
+				if last != "" && !strings.Contains(last, "about:blank") && !strings.HasSuffix(last, "|0") && !strings.HasSuffix(last, "|-1") {
+					return
+				}
+				if attempt == 1 {
+					time.Sleep(1200 * time.Millisecond)
 				}
 			}
-			if bad {
-				bootLog("本地服务页面没起来，回退内联页面")
-				page.LoadHTML(qianqian.Page(), "")
-				time.Sleep(1500 * time.Millisecond)
-				v2, _ := page.Eval("document.location.href + '|' + document.body.innerHTML.length + '|' + (typeof window.go)")
-				bootLog("回退后状态: %v", v2)
-			}
+			bootLog("本地服务页面没起来，回退内联页面")
+			page.LoadHTML(qianqian.Page(), "")
+			time.Sleep(1500 * time.Millisecond)
+			v2, _ := page.Eval(`(function(){var b=document.body;return document.location.href+'|'+(b?b.innerHTML.length:-1)+'|'+(typeof window.go);})()`)
+			bootLog("回退后状态: %v", v2)
 		}()
 	})
 	bootLog("进入 App.Run()")

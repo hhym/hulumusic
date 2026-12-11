@@ -1,5 +1,5 @@
 {
-  "version": "3.3.89",
+  "version": "3.3.90",
   "url": "https://github.com/hhym/hulumusic/releases",
-  "notes": "main 与 merge-casse-audio 已合并到同一提交（3.3.88）；更新检查默认地址改读 main 分支的 version.json。"
+  "notes": "启动探针容错：页面 body 尚未解析完时不再抛 innerHTML 异常，也不再误触发回退；探两次才下结论。"
 }
