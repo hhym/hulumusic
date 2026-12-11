@@ -22,7 +22,7 @@ import (
    连不上（仓库私有 / 没网 / 地址写错）就原样把错误交给界面显示，
    绝不假装"已是最新版"。 */
 
-const defaultUpdateURL = "https://raw.githubusercontent.com/hhym/hulumusic/merge-casse-audio/version.json"
+const defaultUpdateURL = "https://raw.githubusercontent.com/hhym/hulumusic/main/version.json"
 
 // UpdateInfo 是一次检查的结果，前端只用这一个结构。
 type UpdateInfo struct {
