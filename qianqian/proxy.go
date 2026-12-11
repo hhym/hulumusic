@@ -137,15 +137,9 @@ func allowAudioCORS(w http.ResponseWriter, r *http.Request) bool {
 // 以及插件用 h=<base64url(referer)> 自带的 Referer（覆盖默认值）。
 // 分块缓存和整段转发共用这一份，避免两条路径的头对不上。
 func proxyReqHeaders(target string, r *http.Request) http.Header {
-	h := http.Header{}
-	h.Set("User-Agent", uaDesktop)
-	switch {
-	case strings.Contains(target, "music.163.com"), strings.Contains(target, "music.126.net"):
-		h.Set("Referer", "https://music.163.com/")
-		h.Set("Cookie", "NMTID=1; os=pc; appver=8.9.70")
-	case strings.Contains(target, "qqmusic"), strings.Contains(target, "gtimg"):
-		h.Set("Referer", "https://y.qq.com/")
-	}
+	// 哪家站点要什么头，全在 source_rule.go 的表里；这里只负责取规则、
+	// 再让插件自带的 h=<referer> 覆盖默认值。
+	h := matchSource(target).headers()
 	if encH := r.URL.Query().Get("h"); encH != "" {
 		if ref, err := decodeTarget(encH); err == nil && ref != "" {
 			h.Set("Referer", ref)
