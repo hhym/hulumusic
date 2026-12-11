@@ -7738,6 +7738,8 @@ function SettingsPage({
 }) {
   const [s, setS] = react.exports.useState(empty);
   const [msg, setMsg] = react.exports.useState("");
+  const [diag, setDiag] = react.exports.useState(null);
+  const [diagBusy, setDiagBusy] = react.exports.useState(false);
   const [err, setErr] = react.exports.useState("");
   const [loading, setLoading] = react.exports.useState(true);
   const [activePlugins, setActivePlugins] = react.exports.useState([]);
@@ -7883,6 +7885,47 @@ function SettingsPage({
       if (typeof raw === "string" && raw.trim() && !/^\//.test(raw) && !/^[C-Z]:\\/.test(raw) && raw.length > 3) {
         setErr(raw);
       }
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    }
+  }
+  async function runDiag() {
+    if (diagBusy)
+      return;
+    setDiagBusy(true);
+    try {
+      const raw = await callM$1("Diagnose");
+      if (raw && typeof raw === "object")
+        setDiag(raw);
+      else
+        setErr("\u8BCA\u65AD\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9");
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setDiagBusy(false);
+    }
+  }
+  async function copyDiag() {
+    const t2 = (diag == null ? void 0 : diag.text) || "";
+    if (!t2)
+      return;
+    try {
+      await navigator.clipboard.writeText(t2);
+      setMsg("\u8BCA\u65AD\u5185\u5BB9\u5DF2\u590D\u5236");
+    } catch {
+      setErr("\u590D\u5236\u5931\u8D25\uFF0C\u53EF\u4EE5\u76F4\u63A5\u6253\u5F00\u8BCA\u65AD\u76EE\u5F55\u62FF txt");
+    }
+    setTimeout(() => setMsg(""), 2e3);
+  }
+  async function openDiagDir() {
+    try {
+      const raw = await callM$1("OpenDiagnostics");
+      if (typeof raw === "string" && raw.trim() && !/[\\/]/.test(raw)) {
+        setErr(raw);
+        return;
+      }
+      setMsg("\u5DF2\u6253\u5F00\u8BCA\u65AD\u76EE\u5F55");
+      setTimeout(() => setMsg(""), 2e3);
     } catch (e) {
       setErr(String((e == null ? void 0 : e.message) || e));
     }
@@ -8235,6 +8278,31 @@ function SettingsPage({
             className: "mini-btn",
             onClick: openDir,
             children: "\u6253\u5F00"
+          })]
+        })]
+      }), /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u8BCA\u65AD"
+        }), /* @__PURE__ */ jsxs("div", {
+          className: "dir-row",
+          children: [/* @__PURE__ */ jsx("span", {
+            className: "mono ellipsis",
+            title: (diag == null ? void 0 : diag.path) || "",
+            children: diagBusy ? "\u6B63\u5728\u6536\u96C6\u2026" : (diag == null ? void 0 : diag.err) ? diag.err : (diag == null ? void 0 : diag.path) ? "\u5DF2\u751F\u6210\uFF0C\u53EF\u76F4\u63A5\u590D\u5236\u53D1\u7ED9\u5F00\u53D1\u8005" : "\u672A\u751F\u6210"
+          }), /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: runDiag,
+            disabled: diagBusy,
+            children: "\u751F\u6210"
+          }), (diag == null ? void 0 : diag.text) ? /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: copyDiag,
+            children: "\u590D\u5236"
+          }) : null, /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: openDiagDir,
+            children: "\u76EE\u5F55"
           })]
         })]
       })]
@@ -16548,7 +16616,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.76";
+const BUILD_TAG = "3.3.77";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{

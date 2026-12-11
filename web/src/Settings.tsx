@@ -55,6 +55,9 @@ const empty: Settings = {
 export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, onSignOut, onRefreshAccounts }: Props) {
   const [s, setS] = useState<Settings>(empty)
   const [msg, setMsg] = useState('')
+  // 诊断快照：一键收集版本/系统/曲库/插件/转码器/日志尾，方便报问题
+  const [diag, setDiag] = useState<{path?: string; text?: string; err?: string} | null>(null)
+  const [diagBusy, setDiagBusy] = useState(false)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   const [activePlugins, setActivePlugins] = useState<any[]>([])
@@ -180,6 +183,47 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
         // 返回的是错误信息
         setErr(raw)
       }
+    } catch (e: any) {
+      setErr(String(e?.message || e))
+    }
+  }
+
+  async function runDiag() {
+    if (diagBusy) return
+    setDiagBusy(true)
+    try {
+      const raw: any = await callM<any>('Diagnose')
+      if (raw && typeof raw === 'object') setDiag(raw)
+      else setErr('诊断没有返回内容')
+    } catch (e: any) {
+      setErr(String(e?.message || e))
+    } finally {
+      setDiagBusy(false)
+    }
+  }
+
+  async function copyDiag() {
+    const t = diag?.text || ''
+    if (!t) return
+    try {
+      await navigator.clipboard.writeText(t)
+      setMsg('诊断内容已复制')
+    } catch {
+      setErr('复制失败，可以直接打开诊断目录拿 txt')
+    }
+    setTimeout(() => setMsg(''), 2000)
+  }
+
+  async function openDiagDir() {
+    try {
+      const raw: any = await callM<any>('OpenDiagnostics')
+      // 成功返回目录路径（一定带分隔符），失败返回纯错误文案
+      if (typeof raw === 'string' && raw.trim() && !/[\\/]/.test(raw)) {
+        setErr(raw)
+        return
+      }
+      setMsg('已打开诊断目录')
+      setTimeout(() => setMsg(''), 2000)
     } catch (e: any) {
       setErr(String(e?.message || e))
     }
@@ -377,6 +421,17 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
           <div className="dir-row">
             <span className="mono ellipsis" title={s.dataDir}>{s.dataDir}</span>
             <button className="mini-btn" onClick={openDir}>打开</button>
+          </div>
+        </div>
+        <div className="set-row">
+          <label>诊断</label>
+          <div className="dir-row">
+            <span className="mono ellipsis" title={diag?.path || ''}>
+              {diagBusy ? '正在收集…' : diag?.err ? diag.err : diag?.path ? '已生成，可直接复制发给开发者' : '未生成'}
+            </span>
+            <button className="mini-btn" onClick={runDiag} disabled={diagBusy}>生成</button>
+            {diag?.text ? <button className="mini-btn" onClick={copyDiag}>复制</button> : null}
+            <button className="mini-btn" onClick={openDiagDir}>目录</button>
           </div>
         </div>
       </section>

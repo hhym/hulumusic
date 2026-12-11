@@ -391,6 +391,15 @@ func (x API) OpenDataDir() (string, error) {
 	return v, errOf(e)
 }
 
+func (x API) Diagnose() (DiagReport, error) {
+	return x.App.Diagnose(), nil
+}
+
+func (x API) OpenDiagnostics() (string, error) {
+	v, e := x.App.OpenDiagnostics()
+	return v, errOf(e)
+}
+
 func (x API) ClearLibrary() ([]Track, error) {
 	v, e := x.App.ClearLibrary()
 	return v, errOf(e)
