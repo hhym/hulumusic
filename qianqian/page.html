@@ -7738,6 +7738,13 @@ function SettingsPage({
 }) {
   const [s, setS] = react.exports.useState(empty);
   const [msg, setMsg] = react.exports.useState("");
+  const [hotkey, setHotkey] = react.exports.useState(() => {
+    try {
+      return localStorage.getItem("qqjt-hotkey") !== "0";
+    } catch {
+      return true;
+    }
+  });
   const [diag, setDiag] = react.exports.useState(null);
   const [diagBusy, setDiagBusy] = react.exports.useState(false);
   const [err, setErr] = react.exports.useState("");
@@ -8179,6 +8186,23 @@ function SettingsPage({
           onClick: () => patch({
             showLyric: !s.showLyric
           }),
+          children: /* @__PURE__ */ jsx("i", {})
+        })]
+      }), /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u5168\u5C40\u5A92\u4F53\u952E"
+        }), /* @__PURE__ */ jsx("button", {
+          className: "switch" + (hotkey ? " on" : ""),
+          title: "\u952E\u76D8\u4E0A\u7684 \u64AD\u653E/\u6682\u505C\u3001\u4E0A\u4E00\u9996\u3001\u4E0B\u4E00\u9996\uFF1A\u7A97\u53E3\u5728\u540E\u53F0\u4E5F\u751F\u6548",
+          onClick: () => {
+            const n2 = !hotkey;
+            setHotkey(n2);
+            try {
+              localStorage.setItem("qqjt-hotkey", n2 ? "1" : "0");
+            } catch {
+            }
+          },
           children: /* @__PURE__ */ jsx("i", {})
         })]
       }), /* @__PURE__ */ jsxs("div", {
@@ -16616,7 +16640,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.77";
+const BUILD_TAG = "3.3.78";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -16922,6 +16946,9 @@ function App() {
   const loudRef = react.exports.useRef(loudOn);
   loudRef.current = loudOn;
   const loudBusy = react.exports.useRef(/* @__PURE__ */ new Set());
+  const hkGuard = react.exports.useRef(0);
+  const hkRef = react.exports.useRef(() => {
+  });
   const [eqGains, setEqGains] = react.exports.useState(() => {
     try {
       const v2 = JSON.parse(localStorage.getItem("qqjt-eq") || "{}");
@@ -17923,10 +17950,23 @@ function App() {
     audio,
     cur,
     playing,
-    onToggle: toggle,
-    onStep: step,
+    onToggle: () => {
+      hkGuard.current = Date.now();
+      toggle();
+    },
+    onStep: (d) => {
+      hkGuard.current = Date.now();
+      step(d);
+    },
     onSeek: (ms) => setPos(ms)
   });
+  react.exports.useEffect(() => {
+    window.__hk = (k2) => hkRef.current(k2);
+    return () => {
+      if (window.__hk)
+        delete window.__hk;
+    };
+  }, []);
   function step(delta) {
     const q22 = queue;
     if (!q22.list.length || busy)
@@ -17947,6 +17987,28 @@ function App() {
     });
     play(q22.list[i], true);
   }
+  hkRef.current = (k2) => {
+    if (localStorage.getItem("qqjt-hotkey") === "0")
+      return;
+    if (Date.now() - hkGuard.current < 400)
+      return;
+    if (k2 === "playpause")
+      toggle();
+    else if (k2 === "next")
+      step(1);
+    else if (k2 === "prev")
+      step(-1);
+    else if (k2 === "stop") {
+      const a = audio.current;
+      if (a) {
+        try {
+          a.pause();
+        } catch {
+        }
+      }
+      setPlaying(false);
+    }
+  };
   function playAt(i) {
     const q22 = queue;
     if (!q22.list[i])

@@ -120,6 +120,8 @@ func (a *App) startup(ctx context.Context) {
 	setLocalRoots(a.loadSettings().LocalDirs)
 	// 应用图标：按上次选的那套恢复窗口 / 任务栏图标（前端不用再管）
 	a.applySavedIcon()
+	// 全局媒体键：焦点不在本窗口时也能用键盘上的 ⏯ / ⏮ / ⏭
+	a.startHotkeys()
 }
 
 // 独立版用自己的数据目录，和加装版（~/.hulu-music-desktop）分开，

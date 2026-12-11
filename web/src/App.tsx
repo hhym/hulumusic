@@ -212,7 +212,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.77'
+const BUILD_TAG = '3.3.78'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -476,6 +476,9 @@ export default function App() {
   const loudRef = useRef(loudOn)
   loudRef.current = loudOn
   const loudBusy = useRef<Set<string>>(new Set())
+  // 全局媒体键：媒体会话刚处理过的话跳过，避免同一次按键被两个通道各处理一遍
+  const hkGuard = useRef(0)
+  const hkRef = useRef<(k: string) => void>(() => {})
   const [eqGains, setEqGains] = useState<number[]>(() => {
     try {
       const v = JSON.parse(localStorage.getItem('qqjt-eq') || '{}')
@@ -1307,7 +1310,20 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
 
   // 队列切歌：shuffle 随机，否则首尾循环
   // 系统媒体键 / 任务栏播放信息（WebView2 认 navigator.mediaSession）
-  useMediaSession({audio, cur, playing, onToggle: toggle, onStep: step, onSeek: (ms) => setPos(ms)})
+  useMediaSession({
+    audio, cur, playing,
+    onToggle: () => { hkGuard.current = Date.now(); toggle() },
+    onStep: (d) => { hkGuard.current = Date.now(); step(d) },
+    onSeek: (ms) => setPos(ms),
+  })
+
+  // 键盘上的 ⏯ / ⏮ / ⏭：Go 侧 GetAsyncKeyState 轮询后推到这里，与窗口焦点无关
+  useEffect(() => {
+    ;(window as any).__hk = (k: string) => hkRef.current(k)
+    return () => {
+      if ((window as any).__hk) delete (window as any).__hk
+    }
+  }, [])
 
   function step(delta: number) {
     const q = queue
@@ -1322,6 +1338,19 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     }
     setQueue({list: q.list, idx: i})
     play(q.list[i], true)
+  }
+
+  hkRef.current = (k: string) => {
+    if (localStorage.getItem('qqjt-hotkey') === '0') return
+    if (Date.now() - hkGuard.current < 400) return
+    if (k === 'playpause') toggle()
+    else if (k === 'next') step(1)
+    else if (k === 'prev') step(-1)
+    else if (k === 'stop') {
+      const a = audio.current
+      if (a) { try { a.pause() } catch { /* 忽略 */ } }
+      setPlaying(false)
+    }
   }
 
   // 播放列表里直接点某一首

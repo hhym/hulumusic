@@ -56,6 +56,10 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
   const [s, setS] = useState<Settings>(empty)
   const [msg, setMsg] = useState('')
   // 诊断快照：一键收集版本/系统/曲库/插件/转码器/日志尾，方便报问题
+  // 全局媒体键（键盘上的 ⏯ / ⏮ / ⏭，窗口没有焦点也生效）
+  const [hotkey, setHotkey] = useState<boolean>(() => {
+    try { return localStorage.getItem('qqjt-hotkey') !== '0' } catch { return true }
+  })
   const [diag, setDiag] = useState<{path?: string; text?: string; err?: string} | null>(null)
   const [diagBusy, setDiagBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -359,6 +363,20 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
         <div className="set-row">
           <label>播放条显示歌词</label>
           <button className={'switch' + (s.showLyric ? ' on' : '')} onClick={() => patch({ showLyric: !s.showLyric })}>
+            <i />
+          </button>
+        </div>
+        <div className="set-row">
+          <label>全局媒体键</label>
+          <button
+            className={'switch' + (hotkey ? ' on' : '')}
+            title="键盘上的 播放/暂停、上一首、下一首：窗口在后台也生效"
+            onClick={() => {
+              const n = !hotkey
+              setHotkey(n)
+              try { localStorage.setItem('qqjt-hotkey', n ? '1' : '0') } catch { /* 忽略 */ }
+            }}
+          >
             <i />
           </button>
         </div>
