@@ -495,11 +495,24 @@ func localTrack(p string) Track {
 	if artist != "" && artist == title {
 		artist = ""
 	}
+	// 文件名推出来的是兜底：有真标签就以标签为准（「01.flac」这类只有靠它）
+	album := filepath.Base(filepath.Dir(p))
+	if tg := readFileTags(p); tg.Title != "" || tg.Artist != "" || tg.Album != "" {
+		if tg.Title != "" {
+			title = tg.Title
+		}
+		if tg.Artist != "" {
+			artist = tg.Artist
+		}
+		if tg.Album != "" {
+			album = tg.Album
+		}
+	}
 	return Track{
 		ID:     "loc:" + base64.RawURLEncoding.EncodeToString([]byte(p)),
 		Name:   title,
 		Artist: artist,
-		Album:  filepath.Base(filepath.Dir(p)),
+		Album:  album,
 		Source: "local",
 	}
 }
