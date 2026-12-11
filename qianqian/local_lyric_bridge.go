@@ -1,6 +1,7 @@
 package qianqian
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -14,6 +15,9 @@ import (
 // 后改名的那次必然报「找不到文件」。串行化 + 唯一临时名，两个问题一起消掉。
 var lyricBridgeMu sync.Mutex
 var lyricBridgeSeq int64
+
+// 插件配置只点一次（见 writeLyricBridgeIndex 里的说明）。
+var lyricBridgePointed atomic.Bool
 
 /* 本地曲库 ↔ 歌词插件的桥。
 
@@ -54,10 +58,26 @@ type lyricBridgeIndex struct {
 	Tracks  []lyricBridgeTrack `json:"tracks"`
 }
 
+// lyricBridgeSource 取当前曲库：优先用扫描后留在内存里的快照。
+//
+// 以前这里直接调 LocalLibrary(false)，每切一首歌就重新读一遍 751 KB 的
+// library-index.json 再遍历目录树做签名校验，实测「写索引耗时 4596ms」
+// 有 3 秒多耗在这条链上，而不是写 JSON 本身。快照为空（冷启动、刚清缓存）
+// 才退回真正的扫库。
+func lyricBridgeSource() []Track {
+	libSnapMu.Lock()
+	snap := libSnap
+	libSnapMu.Unlock()
+	if len(snap) > 0 {
+		return snap
+	}
+	return (&App{}).LocalLibrary(false).Tracks
+}
+
 // WriteLyricIndex 把本地曲库写给歌词插件；first 是正在播放的曲目 id（可空），
 // 会排到列表最前面。返回写入的曲目数。
 func (a *App) WriteLyricIndex(first string) int {
-	n, err := writeLyricBridgeIndex(a.LocalLibrary(false).Tracks, first)
+	n, err := writeLyricBridgeIndex(lyricBridgeSource(), first)
 	BootLine(fmt.Sprintf("歌词索引 first=%q 写入 %d 首 %s", first, n, err))
 	if err != "" {
 		BootLine("歌词索引: " + err)
@@ -77,10 +97,11 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 	// 上一份索引里的 size/mod 直接复用：插件只拿它们做「文件变没变」的粗判断，
 	// 没必要每次启动对 1657 个文件逐个 Stat（真机上这一串 hit 磁盘能拖住
 	// 后续好几个方法调用，beta148 日志里 5 秒的空白就是它）。
+	prevBytes, _ := os.ReadFile(lyricBridgePath())
 	prev := map[string][2]int64{}
-	if b, e := os.ReadFile(lyricBridgePath()); e == nil {
+	if prevBytes != nil {
 		var old lyricBridgeIndex
-		if json.Unmarshal(b, &old) == nil {
+		if json.Unmarshal(prevBytes, &old) == nil {
 			for _, r := range old.Tracks {
 				if r.Path != "" {
 					prev[r.Path] = [2]int64{r.Size, r.Mod}
@@ -88,6 +109,7 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 			}
 		}
 	}
+	buildT0 := time.Now()
 	stats := 0
 
 	rows := make([]lyricBridgeTrack, 0, len(tracks)+1)
@@ -131,6 +153,12 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 	if err != nil {
 		return 0, err.Error()
 	}
+	buildMs := time.Since(buildT0).Milliseconds()
+	// 内容和上一份完全一样就什么都不做：插件那边看到的是同一份索引，
+	// 重写一遍只会让它在读盘的瞬间拿到半截文件再回退成空库缓存一分钟。
+	if len(prevBytes) > 0 && bytes.Equal(prevBytes, b) {
+		return len(rows), ""
+	}
 	if err := os.MkdirAll(lyricBridgeDir(), 0o755); err != nil {
 		return 0, err.Error()
 	}
@@ -142,9 +170,15 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 	if err := os.Rename(tmp, lyricBridgePath()); err != nil {
 		return 0, err.Error()
 	}
-	plgT0 := time.Now()
-	pointLyricPluginsAtBridge()
-	BootLine(fmt.Sprintf("歌词索引 插件配置耗时 %dms", time.Since(plgT0).Milliseconds()))
+	writeMs := time.Since(buildT0).Milliseconds() - buildMs
+	BootLine(fmt.Sprintf("歌词索引 组装 %dms（%d 首 %d KB），写盘 %dms", buildMs, len(rows), len(b)/1024, writeMs))
+	if lyricBridgePointed.CompareAndSwap(false, true) {
+		// 每个进程只点一次：这两项设置要么已经有了、要么本来就该写一次，
+		// 每切一首歌都去读一遍插件设置纯属白花 0.5 秒（实测 536ms）。
+		plgT0 := time.Now()
+		pointLyricPluginsAtBridge()
+		BootLine(fmt.Sprintf("歌词索引 插件配置耗时 %dms", time.Since(plgT0).Milliseconds()))
+	}
 	if stats > 0 {
 		// 只有增量补测过 Stat 才记一行，稳态（复用上一份）不刷日志
 		BootLine(fmt.Sprintf("歌词索引 复用 %d 首的 size/mod，新测 %d 首", len(rows)-stats, stats))
