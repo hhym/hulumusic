@@ -211,7 +211,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '0.0.10'
+const BUILD_TAG = '3.3.74'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -1750,6 +1750,55 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
     return arr
   }, [localTracks, localSub, localFilter, lib])
 
+  // 本地歌曲列表虚拟滚动。1657 首全量挂 DOM 实测要 19 秒（每批 setLocalTracks
+  // 都会把整张表重排一遍），所以超过 200 首只挂可视区 ± 8 行，用上下两块空白
+  // 撑出正确滚动高度。小列表照旧整表渲染，避免引入无谓的测量抖动。
+  const LOCAL_ROW_H = 40
+  const LOCAL_VIRT_MIN = 200
+  const mainRef = useRef<HTMLElement | null>(null)
+  const localListRef = useRef<HTMLDivElement | null>(null)
+  const [localWin, setLocalWin] = useState<{s: number; e: number}>({s: 0, e: 0})
+  useEffect(() => {
+    const m = mainRef.current
+    if (!m) return
+    let raf = 0
+    const calc = () => {
+      const l = localListRef.current
+      const n = localView.length
+      if (!l || n <= LOCAL_VIRT_MIN) {
+        setLocalWin((w) => (w.s === 0 && w.e === n ? w : {s: 0, e: n}))
+        return
+      }
+      const base = l.getBoundingClientRect().top - m.getBoundingClientRect().top + m.scrollTop
+      const past = Math.max(0, m.scrollTop - base)
+      const vh = m.clientHeight || 600
+      const over = 8
+      const s = Math.max(0, Math.floor(past / LOCAL_ROW_H) - over)
+      const e = Math.min(n, Math.ceil((past + vh) / LOCAL_ROW_H) + over)
+      setLocalWin((w) => (w.s === s && w.e === e ? w : {s, e}))
+    }
+    const onScroll = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => { raf = 0; calc() })
+    }
+    m.addEventListener('scroll', onScroll, {passive: true})
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(calc) : null
+    ro?.observe(m)
+    const t = setTimeout(calc, 0)
+    return () => {
+      m.removeEventListener('scroll', onScroll)
+      ro?.disconnect()
+      if (raf) cancelAnimationFrame(raf)
+      clearTimeout(t)
+    }
+  }, [localView, tab, localSub, localFilter])
+  const localVirt = localView.length > LOCAL_VIRT_MIN
+  const localRows = localVirt
+    ? localView.slice(localWin.s, Math.max(localWin.e, localWin.s + 40))
+    : localView
+  const localPadTop = localVirt ? localWin.s * LOCAL_ROW_H : 0
+  const localPadBot = localVirt ? Math.max(0, (localView.length - Math.max(localWin.e, localWin.s + 40)) * LOCAL_ROW_H) : 0
+
   // 桌面版左侧歌单：按专辑把收藏分组
   const albums = useMemo(() => {
     const m = new Map<string, {key: string; name: string; cover: string; n: number}>()
@@ -2221,7 +2270,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
   )
 
   const contentArea = (
-    <main className="main">
+    <main className="main" ref={mainRef}>
       <header className={"head hd-" + tab}>
         <div>
           <h1 className={'page-h1 ph-' + tab}>{tab === 'home' ? '首页' : tab === 'library' ? '我的收藏' : tab === 'radio' ? '电台' : tab === 'podcast' ? '听书' : tab === 'local' ? (srcLocal ? (localSub === 'radio' ? '本地音乐 · 电台' : '本地音乐') : '乐库') : tab === 'queue' ? '播单' : tab === 'plugins' ? '插件' : tab === 'settings' ? '设置' : tab === 'lyric' ? '歌词' : '搜索结果'}</h1>
@@ -2367,7 +2416,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
               ))}
             </div>
           ) : localTracks.length > 0 ? (
-            <div className="list">
+            <div className="list" ref={localListRef}>
               <div className="thead">
                 <span />
                 <span />
@@ -2378,7 +2427,10 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                 <span />
                 {layout === 'desk' && <span />}
               </div>
-              {localView.map((t, i) => (
+              {localPadTop > 0 && <div aria-hidden style={{height: localPadTop, flex: '0 0 auto'}} />}
+              {localRows.map((t, k) => {
+                const i = localVirt ? localWin.s + k : k
+                return (
                 <div key={t.id + i} className={'row' + (cur?.id === t.id ? ' on' : '')}>
                   <button className="idx" onClick={() => play(t)}>{playing && cur?.id === t.id ? <Fi n="pause-solid" size={13} fill sw={0} /> : <Fi n="play-solid" size={13} fill sw={0} />}</button>
                   <div className="cover"
@@ -2404,7 +2456,9 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
                     </button>
                   )}
                 </div>
-              ))}
+                )
+              })}
+              {localPadBot > 0 && <div aria-hidden style={{height: localPadBot, flex: '0 0 auto'}} />}
             </div>
           ) : (
             <div className="empty">

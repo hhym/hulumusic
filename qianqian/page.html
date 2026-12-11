@@ -16394,7 +16394,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "0.0.10";
+const BUILD_TAG = "3.3.74";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -18267,6 +18267,66 @@ function App() {
     }
     return arr;
   }, [localTracks, localSub, localFilter, lib]);
+  const LOCAL_ROW_H = 40;
+  const LOCAL_VIRT_MIN = 200;
+  const mainRef = react.exports.useRef(null);
+  const localListRef = react.exports.useRef(null);
+  const [localWin, setLocalWin] = react.exports.useState({
+    s: 0,
+    e: 0
+  });
+  react.exports.useEffect(() => {
+    const m2 = mainRef.current;
+    if (!m2)
+      return;
+    let raf = 0;
+    const calc = () => {
+      const l2 = localListRef.current;
+      const n2 = localView.length;
+      if (!l2 || n2 <= LOCAL_VIRT_MIN) {
+        setLocalWin((w2) => w2.s === 0 && w2.e === n2 ? w2 : {
+          s: 0,
+          e: n2
+        });
+        return;
+      }
+      const base = l2.getBoundingClientRect().top - m2.getBoundingClientRect().top + m2.scrollTop;
+      const past = Math.max(0, m2.scrollTop - base);
+      const vh2 = m2.clientHeight || 600;
+      const over = 8;
+      const s = Math.max(0, Math.floor(past / LOCAL_ROW_H) - over);
+      const e = Math.min(n2, Math.ceil((past + vh2) / LOCAL_ROW_H) + over);
+      setLocalWin((w2) => w2.s === s && w2.e === e ? w2 : {
+        s,
+        e
+      });
+    };
+    const onScroll = () => {
+      if (raf)
+        return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        calc();
+      });
+    };
+    m2.addEventListener("scroll", onScroll, {
+      passive: true
+    });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(calc) : null;
+    ro == null ? void 0 : ro.observe(m2);
+    const t2 = setTimeout(calc, 0);
+    return () => {
+      m2.removeEventListener("scroll", onScroll);
+      ro == null ? void 0 : ro.disconnect();
+      if (raf)
+        cancelAnimationFrame(raf);
+      clearTimeout(t2);
+    };
+  }, [localView, tab, localSub, localFilter]);
+  const localVirt = localView.length > LOCAL_VIRT_MIN;
+  const localRows = localVirt ? localView.slice(localWin.s, Math.max(localWin.e, localWin.s + 40)) : localView;
+  const localPadTop = localVirt ? localWin.s * LOCAL_ROW_H : 0;
+  const localPadBot = localVirt ? Math.max(0, (localView.length - Math.max(localWin.e, localWin.s + 40)) * LOCAL_ROW_H) : 0;
   react.exports.useMemo(() => {
     const m2 = /* @__PURE__ */ new Map();
     for (const t2 of lib) {
@@ -18912,6 +18972,7 @@ function App() {
   });
   const contentArea = /* @__PURE__ */ jsxs("main", {
     className: "main",
+    ref: mainRef,
     children: [/* @__PURE__ */ jsxs("header", {
       className: "head hd-" + tab,
       children: [/* @__PURE__ */ jsxs("div", {
@@ -19150,6 +19211,7 @@ function App() {
         }, a.key))
       }) : localTracks.length > 0 ? /* @__PURE__ */ jsxs("div", {
         className: "list",
+        ref: localListRef,
         children: [/* @__PURE__ */ jsxs("div", {
           className: "thead",
           children: [/* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsxs("div", {
@@ -19166,90 +19228,105 @@ function App() {
           }), /* @__PURE__ */ jsx("span", {
             children: "\u65F6\u957F"
           }), /* @__PURE__ */ jsx("span", {}), /* @__PURE__ */ jsx("span", {}), layout === "desk" && /* @__PURE__ */ jsx("span", {})]
-        }), localView.map((t2, i) => /* @__PURE__ */ jsxs("div", {
-          className: "row" + ((cur == null ? void 0 : cur.id) === t2.id ? " on" : ""),
-          children: [/* @__PURE__ */ jsx("button", {
-            className: "idx",
-            onClick: () => play(t2),
-            children: playing && (cur == null ? void 0 : cur.id) === t2.id ? /* @__PURE__ */ jsx(Fi, {
-              n: "pause-solid",
-              size: 13,
-              fill: true,
-              sw: 0
-            }) : /* @__PURE__ */ jsx(Fi, {
-              n: "play-solid",
-              size: 13,
-              fill: true,
-              sw: 0
-            })
-          }), /* @__PURE__ */ jsx("div", {
-            className: "cover",
-            style: withPoolCover(t2).cover ? {
-              backgroundImage: `url(${withPoolCover(t2).cover})`
-            } : void 0
-          }), /* @__PURE__ */ jsxs("div", {
-            className: "info",
-            children: [/* @__PURE__ */ jsx("div", {
-              className: "name",
-              children: t2.name
+        }), localPadTop > 0 && /* @__PURE__ */ jsx("div", {
+          "aria-hidden": true,
+          style: {
+            height: localPadTop,
+            flex: "0 0 auto"
+          }
+        }), localRows.map((t2, k2) => {
+          const i = localVirt ? localWin.s + k2 : k2;
+          return /* @__PURE__ */ jsxs("div", {
+            className: "row" + ((cur == null ? void 0 : cur.id) === t2.id ? " on" : ""),
+            children: [/* @__PURE__ */ jsx("button", {
+              className: "idx",
+              onClick: () => play(t2),
+              children: playing && (cur == null ? void 0 : cur.id) === t2.id ? /* @__PURE__ */ jsx(Fi, {
+                n: "pause-solid",
+                size: 13,
+                fill: true,
+                sw: 0
+              }) : /* @__PURE__ */ jsx(Fi, {
+                n: "play-solid",
+                size: 13,
+                fill: true,
+                sw: 0
+              })
             }), /* @__PURE__ */ jsx("div", {
-              className: "ca",
-              children: t2.artist || "\u672A\u77E5\u827A\u4EBA"
-            }), /* @__PURE__ */ jsx("div", {
-              className: "cb",
-              children: t2.album || ""
+              className: "cover",
+              style: withPoolCover(t2).cover ? {
+                backgroundImage: `url(${withPoolCover(t2).cover})`
+              } : void 0
+            }), /* @__PURE__ */ jsxs("div", {
+              className: "info",
+              children: [/* @__PURE__ */ jsx("div", {
+                className: "name",
+                children: t2.name
+              }), /* @__PURE__ */ jsx("div", {
+                className: "ca",
+                children: t2.artist || "\u672A\u77E5\u827A\u4EBA"
+              }), /* @__PURE__ */ jsx("div", {
+                className: "cb",
+                children: t2.album || ""
+              })]
+            }), /* @__PURE__ */ jsx("span", {
+              className: "tag",
+              children: "\u672C\u5730"
+            }), /* @__PURE__ */ jsx("span", {
+              className: "dur",
+              children: fmt(t2.duration)
+            }), /* @__PURE__ */ jsx("button", {
+              className: "add",
+              onClick: () => enqueue(t2),
+              title: "\u52A0\u5165\u5F85\u64AD",
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: "plus",
+                size: 13
+              })
+            }), /* @__PURE__ */ jsx("button", {
+              className: "heart" + (lib.some((x2) => x2.id === t2.id) ? " on" : ""),
+              onClick: () => fav(t2),
+              children: "\u2665"
+            }), /* @__PURE__ */ jsx("button", {
+              className: "add",
+              title: "\u8865\u6B4C\u8BCD\uFF08LRCLib\uFF09",
+              onClick: () => grabLyric(t2),
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: "align-left",
+                size: 13
+              })
+            }), /* @__PURE__ */ jsx("button", {
+              className: "add",
+              title: "\u5728\u6587\u4EF6\u5939\u91CC\u5B9A\u4F4D",
+              onClick: () => revealTrack(t2),
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: "crosshair",
+                size: 13
+              })
+            }), layout === "desk" && /* @__PURE__ */ jsx("button", {
+              className: "addpl",
+              title: "\u52A0\u5165\u81EA\u5EFA\u6B4C\u5355",
+              onClick: (e) => {
+                const r2 = e.currentTarget.getBoundingClientRect();
+                setPlMenu({
+                  t: t2,
+                  x: Math.max(8, Math.min(r2.left - 196, window.innerWidth - 204)),
+                  y: r2.bottom + 6
+                });
+              },
+              children: /* @__PURE__ */ jsx(Fi, {
+                n: "folder",
+                size: 13
+              })
             })]
-          }), /* @__PURE__ */ jsx("span", {
-            className: "tag",
-            children: "\u672C\u5730"
-          }), /* @__PURE__ */ jsx("span", {
-            className: "dur",
-            children: fmt(t2.duration)
-          }), /* @__PURE__ */ jsx("button", {
-            className: "add",
-            onClick: () => enqueue(t2),
-            title: "\u52A0\u5165\u5F85\u64AD",
-            children: /* @__PURE__ */ jsx(Fi, {
-              n: "plus",
-              size: 13
-            })
-          }), /* @__PURE__ */ jsx("button", {
-            className: "heart" + (lib.some((x2) => x2.id === t2.id) ? " on" : ""),
-            onClick: () => fav(t2),
-            children: "\u2665"
-          }), /* @__PURE__ */ jsx("button", {
-            className: "add",
-            title: "\u8865\u6B4C\u8BCD\uFF08LRCLib\uFF09",
-            onClick: () => grabLyric(t2),
-            children: /* @__PURE__ */ jsx(Fi, {
-              n: "align-left",
-              size: 13
-            })
-          }), /* @__PURE__ */ jsx("button", {
-            className: "add",
-            title: "\u5728\u6587\u4EF6\u5939\u91CC\u5B9A\u4F4D",
-            onClick: () => revealTrack(t2),
-            children: /* @__PURE__ */ jsx(Fi, {
-              n: "crosshair",
-              size: 13
-            })
-          }), layout === "desk" && /* @__PURE__ */ jsx("button", {
-            className: "addpl",
-            title: "\u52A0\u5165\u81EA\u5EFA\u6B4C\u5355",
-            onClick: (e) => {
-              const r2 = e.currentTarget.getBoundingClientRect();
-              setPlMenu({
-                t: t2,
-                x: Math.max(8, Math.min(r2.left - 196, window.innerWidth - 204)),
-                y: r2.bottom + 6
-              });
-            },
-            children: /* @__PURE__ */ jsx(Fi, {
-              n: "folder",
-              size: 13
-            })
-          })]
-        }, t2.id + i))]
+          }, t2.id + i);
+        }), localPadBot > 0 && /* @__PURE__ */ jsx("div", {
+          "aria-hidden": true,
+          style: {
+            height: localPadBot,
+            flex: "0 0 auto"
+          }
+        })]
       }) : /* @__PURE__ */ jsx("div", {
         className: "empty",
         children: localBusy ? "\u626B\u63CF\u4E2D\u2026" : localSub === "liked" ? "\u672C\u5730\u66F2\u5E93\u91CC\u8FD8\u6CA1\u70B9\u8FC7\u2665" : localInfo ? localInfo + "\u3002\u6CA1\u8BC6\u522B\u5230\u97F3\u9891\u6587\u4EF6\uFF1F\u786E\u8BA4\u6B4C\u5C31\u5728\u8FD9\u4E2A\u6587\u4EF6\u5939\u91CC\uFF08\u652F\u6301 mp3 / flac / m4a / aac / wav / ogg / opus / wma / ape\uFF09\u3002" : "\u8FD8\u6CA1\u626B\u5230\u6B4C\u3002\u70B9\u4E0A\u9762\u7684\u6309\u94AE\u6311\u4E00\u4E2A\u653E\u97F3\u4E50\u7684\u6587\u4EF6\u5939\u3002"
