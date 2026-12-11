@@ -7747,6 +7747,8 @@ function SettingsPage({
   });
   const [diag, setDiag] = react.exports.useState(null);
   const [diagBusy, setDiagBusy] = react.exports.useState(false);
+  const [upd, setUpd] = react.exports.useState(null);
+  const [updBusy, setUpdBusy] = react.exports.useState(false);
   const [err, setErr] = react.exports.useState("");
   const [loading, setLoading] = react.exports.useState(true);
   const [activePlugins, setActivePlugins] = react.exports.useState([]);
@@ -7892,6 +7894,31 @@ function SettingsPage({
       if (typeof raw === "string" && raw.trim() && !/^\//.test(raw) && !/^[C-Z]:\\/.test(raw) && raw.length > 3) {
         setErr(raw);
       }
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    }
+  }
+  async function checkUpdate() {
+    if (updBusy)
+      return;
+    setUpdBusy(true);
+    try {
+      const raw = await callM$1("CheckUpdate");
+      if (raw && typeof raw === "object")
+        setUpd(raw);
+      else
+        setErr("\u68C0\u67E5\u66F4\u65B0\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9");
+    } catch (e) {
+      setErr(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setUpdBusy(false);
+    }
+  }
+  async function openUpdate() {
+    try {
+      const r2 = await callM$1("OpenUpdate");
+      if (typeof r2 === "string" && r2.trim())
+        setErr(r2);
     } catch (e) {
       setErr(String((e == null ? void 0 : e.message) || e));
     }
@@ -8141,6 +8168,72 @@ function SettingsPage({
             value: "local",
             children: "\u4E50\u5E93"
           })]
+        })]
+      })]
+    }), /* @__PURE__ */ jsxs("section", {
+      className: "set-card",
+      children: [/* @__PURE__ */ jsx("h3", {
+        children: "\u5173\u4E8E\u4E0E\u66F4\u65B0"
+      }), /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u5F53\u524D\u7248\u672C"
+        }), /* @__PURE__ */ jsxs("span", {
+          className: "mono",
+          children: ["\u846B\u82A6\u97F3\u4E50 ", s.version || "\u2014", "\uFF08\u72EC\u7ACB\u7248\uFF09"]
+        })]
+      }), /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u68C0\u67E5\u66F4\u65B0"
+        }), /* @__PURE__ */ jsxs("div", {
+          className: "dir-row",
+          children: [/* @__PURE__ */ jsx("span", {
+            className: "mono ellipsis",
+            title: (upd == null ? void 0 : upd.latest) || "",
+            children: updBusy ? "\u6B63\u5728\u68C0\u67E5\u2026" : (upd == null ? void 0 : upd.err) ? upd.err : (upd == null ? void 0 : upd.hasNew) ? `\u6709\u65B0\u7248\u672C ${upd.latest}` : (upd == null ? void 0 : upd.latest) ? `\u5DF2\u662F\u6700\u65B0\uFF08${upd.latest}\uFF09` : "\u672A\u68C0\u67E5"
+          }), /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: checkUpdate,
+            disabled: updBusy,
+            children: "\u68C0\u67E5"
+          }), (upd == null ? void 0 : upd.hasNew) ? /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: openUpdate,
+            children: "\u53BB\u4E0B\u8F7D"
+          }) : null]
+        })]
+      }), (upd == null ? void 0 : upd.notes) ? /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u66F4\u65B0\u5185\u5BB9"
+        }), /* @__PURE__ */ jsx("span", {
+          className: "ellipsis",
+          title: upd.notes,
+          children: upd.notes
+        })]
+      }) : null, (upd == null ? void 0 : upd.checkedAt) ? /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u68C0\u67E5\u65F6\u95F4"
+        }), /* @__PURE__ */ jsx("span", {
+          className: "mono",
+          children: upd.checkedAt
+        })]
+      }) : null, /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u66F4\u65B0\u5730\u5740"
+        }), /* @__PURE__ */ jsx("div", {
+          className: "dir-row",
+          children: /* @__PURE__ */ jsx("input", {
+            className: "url-input",
+            value: s.updateUrl || "",
+            placeholder: "\u7559\u7A7A\u7528\u5185\u7F6E\u7684 GitHub raw \u5730\u5740",
+            onChange: (e) => patch({
+              updateUrl: e.target.value
+            })
+          })
         })]
       })]
     }), /* @__PURE__ */ jsxs("section", {
@@ -16640,7 +16733,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.81";
+const BUILD_TAG = "3.3.82";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -22883,6 +22976,9 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .chips{display:flex;gap:8px}
 .chip{border:1px solid var(--line);background:var(--input);color:var(--dim);border-radius:999px;padding:5px 14px;font-size:12.5px;cursor:pointer}
 .chip.on{border-color:var(--acc);color:var(--acc);background:var(--now-bar)}
+/* 更新地址输入框：跟 .num 一套视觉，但要占满剩余宽度、左对齐 */
+.url-input{flex:1;min-width:0;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:6px 10px;font-size:12.5px;outline:none}
+.url-input:focus{border-color:var(--accent)}
 .num{width:80px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:6px 10px;font-size:12.5px;outline:none;text-align:right}
 .mono{font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--dim)}
 .ellipsis{max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}

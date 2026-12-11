@@ -116,6 +116,16 @@ func (x API) OpenExternal(url any) string {
 	return x.App.OpenExternal(asStr(url))
 }
 
+// CheckUpdate 查一次有没有新版本（读 version.json），结果原样回给设置页。
+func (x API) CheckUpdate() UpdateInfo {
+	return x.App.CheckUpdate()
+}
+
+// OpenUpdate 打开下载页（优先用最近一次检查拿到的地址）。
+func (x API) OpenUpdate() string {
+	return x.App.OpenUpdate()
+}
+
 func (x API) SetMiniMode(on any) string {
 	return x.App.SetMiniMode(as[bool](on))
 }

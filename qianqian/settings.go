@@ -30,6 +30,9 @@ type Settings struct {
 	// 任意命令执行交给插件，所以必须由用户在设置里显式打开。
 	AllowPluginProcess bool `json:"allowPluginProcess"`
 
+	// UpdateURL 是更新检查读的 version.json 地址，空则用内置默认（GitHub raw）。
+	UpdateURL string `json:"updateUrl"`
+
 	// LookMigrated 记录「默认外观已迁到 2.7.14 那套（桌面橘黄）」，只跑一次，
 	// 之后用户自己选的主题不再被覆盖。
 	LookMigrated bool `json:"lookMigrated"`
@@ -40,7 +43,7 @@ type Settings struct {
 	Version   string `json:"version"`
 }
 
-const appVersion = "3.3.81"
+const appVersion = "3.3.82"
 
 func defaultSettings() Settings {
 	return Settings{

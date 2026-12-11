@@ -16,6 +16,7 @@ type Settings = {
   version: string
   allowPluginProcess: boolean
   icon?: string
+  updateUrl?: string
 }
 
 type AccountItem = {id: string; name: string; who: string}
@@ -62,6 +63,9 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
   })
   const [diag, setDiag] = useState<{path?: string; text?: string; err?: string} | null>(null)
   const [diagBusy, setDiagBusy] = useState(false)
+  // 更新检查：绿色版没有安装器，只能靠一个 version.json 自己比对
+  const [upd, setUpd] = useState<{ current?: string; latest?: string; url?: string; notes?: string; hasNew?: boolean; checkedAt?: string; err?: string } | null>(null)
+  const [updBusy, setUpdBusy] = useState(false)
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   const [activePlugins, setActivePlugins] = useState<any[]>([])
@@ -187,6 +191,29 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
         // 返回的是错误信息
         setErr(raw)
       }
+    } catch (e: any) {
+      setErr(String(e?.message || e))
+    }
+  }
+
+  async function checkUpdate() {
+    if (updBusy) return
+    setUpdBusy(true)
+    try {
+      const raw: any = await callM<any>('CheckUpdate')
+      if (raw && typeof raw === 'object') setUpd(raw)
+      else setErr('检查更新没有返回内容')
+    } catch (e: any) {
+      setErr(String(e?.message || e))
+    } finally {
+      setUpdBusy(false)
+    }
+  }
+
+  async function openUpdate() {
+    try {
+      const r: any = await callM<any>('OpenUpdate')
+      if (typeof r === 'string' && r.trim()) setErr(r)
     } catch (e: any) {
       setErr(String(e?.message || e))
     }
@@ -336,6 +363,55 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
             <option value="library">我的收藏</option>
             <option value="local">乐库</option>
           </select>
+        </div>
+      </section>
+
+      <section className="set-card">
+        <h3>关于与更新</h3>
+        <div className="set-row">
+          <label>当前版本</label>
+          <span className="mono">葫芦音乐 {s.version || '—'}（独立版）</span>
+        </div>
+        <div className="set-row">
+          <label>检查更新</label>
+          <div className="dir-row">
+            <span className="mono ellipsis" title={upd?.latest || ''}>
+              {updBusy
+                ? '正在检查…'
+                : upd?.err
+                  ? upd.err
+                  : upd?.hasNew
+                    ? `有新版本 ${upd.latest}`
+                    : upd?.latest
+                      ? `已是最新（${upd.latest}）`
+                      : '未检查'}
+            </span>
+            <button className="mini-btn" onClick={checkUpdate} disabled={updBusy}>检查</button>
+            {upd?.hasNew ? <button className="mini-btn" onClick={openUpdate}>去下载</button> : null}
+          </div>
+        </div>
+        {upd?.notes ? (
+          <div className="set-row">
+            <label>更新内容</label>
+            <span className="ellipsis" title={upd.notes}>{upd.notes}</span>
+          </div>
+        ) : null}
+        {upd?.checkedAt ? (
+          <div className="set-row">
+            <label>检查时间</label>
+            <span className="mono">{upd.checkedAt}</span>
+          </div>
+        ) : null}
+        <div className="set-row">
+          <label>更新地址</label>
+          <div className="dir-row">
+            <input
+              className="url-input"
+              value={s.updateUrl || ''}
+              placeholder="留空用内置的 GitHub raw 地址"
+              onChange={(e) => patch({ updateUrl: e.target.value })}
+            />
+          </div>
         </div>
       </section>
 

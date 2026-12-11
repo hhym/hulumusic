@@ -512,6 +512,9 @@ select{background:var(--input);border:1px solid var(--line);border-radius:8px;co
 .chips{display:flex;gap:8px}
 .chip{border:1px solid var(--line);background:var(--input);color:var(--dim);border-radius:999px;padding:5px 14px;font-size:12.5px;cursor:pointer}
 .chip.on{border-color:var(--acc);color:var(--acc);background:var(--now-bar)}
+/* 更新地址输入框：跟 .num 一套视觉，但要占满剩余宽度、左对齐 */
+.url-input{flex:1;min-width:0;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:6px 10px;font-size:12.5px;outline:none}
+.url-input:focus{border-color:var(--accent)}
 .num{width:80px;background:var(--input);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:6px 10px;font-size:12.5px;outline:none;text-align:right}
 .mono{font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--dim)}
 .ellipsis{max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}

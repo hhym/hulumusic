@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -67,6 +68,8 @@ type App struct {
 	desk    *mygo.Window
 	lib     []Track
 	libPth  string
+	// lastUpd 存最近一次更新检查的结果，OpenUpdate 据此知道该打开哪个下载页
+	lastUpd atomic.Value // UpdateInfo
 }
 
 func NewApp() *App { return &App{} }
