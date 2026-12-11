@@ -79,6 +79,16 @@ python3 scripts/build-page.py     # 把 web/dist/index.html 拼回 qianqian/page
 GOOS=windows GOARCH=amd64 go build -ldflags "-H windowsgui" -o hulu-music.exe .
 ```
 
+Windows 本机一条命令走完全流程（版本号、tsc、vite、page.html、go vet、go test、
+exe、zip、SHA256SUMS）：
+
+```powershell
+pwsh scripts/build-windows.ps1
+```
+
+版本号只认 `qianqian/settings.go` 的 `appVersion`，界面那个 `BUILD_TAG` 由
+`qianqian/version_consistency_test.go` 把关，两处对不上脚本会在测试这一步失败。
+
 `scripts/build-page.py` 做的事：取 `web/dist/index.html`，在 `<head>` 后面插入
 老 `qianqian/page.html` 里的第一个 `<script>…</script>`（那是调用 Go 方法的 mygo
 桥接 shim），其余部分原样拼上。不跑这一步直接编，窗口里点按钮会没反应。

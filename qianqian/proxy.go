@@ -131,6 +131,27 @@ func allowAudioCORS(w http.ResponseWriter, r *http.Request) bool {
 	return false
 }
 
+// proxyReqHeaders 统一构造去上游的请求头：UA、各家防盗链 Referer/Cookie，
+// 以及插件用 h=<base64url(referer)> 自带的 Referer（覆盖默认值）。
+// 分块缓存和整段转发共用这一份，避免两条路径的头对不上。
+func proxyReqHeaders(target string, r *http.Request) http.Header {
+	h := http.Header{}
+	h.Set("User-Agent", uaDesktop)
+	switch {
+	case strings.Contains(target, "music.163.com"), strings.Contains(target, "music.126.net"):
+		h.Set("Referer", "https://music.163.com/")
+		h.Set("Cookie", "NMTID=1; os=pc; appver=8.9.70")
+	case strings.Contains(target, "qqmusic"), strings.Contains(target, "gtimg"):
+		h.Set("Referer", "https://y.qq.com/")
+	}
+	if encH := r.URL.Query().Get("h"); encH != "" {
+		if ref, err := decodeTarget(encH); err == nil && ref != "" {
+			h.Set("Referer", ref)
+		}
+	}
+	return h
+}
+
 func handleAudioProxy(w http.ResponseWriter, r *http.Request) {
 	if allowAudioCORS(w, r) {
 		return
@@ -172,25 +193,18 @@ func handleAudioProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 点播先试分块缓存：上游支持 Range 的话，拖动进度条只补缺的那几块。
+	// 直播（r=1）不适用——无限流没有总长，也不该缓存。
+	if r.URL.Query().Get("r") != "1" && serveCached(w, r, target, proxyReqHeaders(target, r)) {
+		return
+	}
+
 	req, err := http.NewRequest("GET", target, nil)
 	if err != nil {
 		http.Error(w, "bad request", 400)
 		return
 	}
-	req.Header.Set("User-Agent", uaDesktop)
-	switch {
-	case strings.Contains(target, "music.163.com"), strings.Contains(target, "music.126.net"):
-		req.Header.Set("Referer", "https://music.163.com/")
-		req.Header.Set("Cookie", "NMTID=1; os=pc; appver=8.9.70")
-	case strings.Contains(target, "qqmusic"), strings.Contains(target, "gtimg"):
-		req.Header.Set("Referer", "https://y.qq.com/")
-	}
-	// 插件给的 URL 往往需要自己的 Referer，用 h=<base64url(referer)> 传进来覆盖默认值
-	if encH := r.URL.Query().Get("h"); encH != "" {
-		if h, err := decodeTarget(encH); err == nil && h != "" {
-			req.Header.Set("Referer", h)
-		}
-	}
+	req.Header = proxyReqHeaders(target, r)
 
 	// Range 透传，播放器拖动进度条要靠它
 	if rng := r.Header.Get("Range"); rng != "" {
