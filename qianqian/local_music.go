@@ -216,6 +216,7 @@ func walkAudio(dir string, descend bool, onEach func(parent string, t Track)) Lo
 			res.Err = err.Error()
 			return res
 		}
+		paths := make([]string, 0, len(ents))
 		for _, e := range ents {
 			if e.IsDir() {
 				continue
@@ -229,15 +230,19 @@ func walkAudio(dir string, descend bool, onEach func(parent string, t Track)) Lo
 				res.Skipped++
 				continue
 			}
-			t := localTrack(p)
-			res.Audio++
-			res.Tracks = append(res.Tracks, t)
-			if onEach != nil {
-				onEach(dir, t)
+			paths = append(paths, p)
+		}
+		tracks := parseTracksParallel(paths)
+		res.Audio = len(tracks)
+		res.Tracks = tracks
+		if onEach != nil {
+			for i, t := range tracks {
+				onEach(filepath.Dir(paths[i]), t)
 			}
 		}
 		return res
 	}
+	paths := make([]string, 0, 256)
 	walkErr := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			// 根目录都读不了，必须让用户看到原因，不能静默返回空列表
@@ -257,7 +262,7 @@ func walkAudio(dir string, descend bool, onEach func(parent string, t Track)) Lo
 			return nil
 		}
 		res.Scanned++
-		if len(res.Tracks) >= 20000 {
+		if len(paths) >= 20000 {
 			return filepath.SkipAll
 		}
 		if !audioExts[strings.ToLower(filepath.Ext(p))] {
@@ -269,15 +274,19 @@ func walkAudio(dir string, descend bool, onEach func(parent string, t Track)) Lo
 			res.Skipped++
 			return nil
 		}
-		t := localTrack(p)
-		res.Audio++
-		res.Tracks = append(res.Tracks, t)
-		if onEach != nil {
-			onEach(filepath.Dir(p), t)
-		}
+		paths = append(paths, p)
 		return nil
 	})
 	_ = walkErr
+	// 解析放到 WalkDir 外面并发做：遍历只是目录项，解析才是真正慢的那步
+	// （开文件读标签），几千首串行要几秒，并发后一般只受磁盘/杀软限制。
+	res.Tracks = parseTracksParallel(paths)
+	res.Audio = len(res.Tracks)
+	if onEach != nil {
+		for i, t := range res.Tracks {
+			onEach(filepath.Dir(paths[i]), t)
+		}
+	}
 	return res
 }
 

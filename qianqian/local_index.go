@@ -355,20 +355,45 @@ func mergePartTracks(dir string, rootOnly bool, cached libPart) ([]Track, []stri
 			byPath[filepath.Clean(p)] = t
 		}
 	}
-	out := make([]Track, 0, len(names))
-	added := 0
-	for _, rel := range names {
+	// 先把「缓存里没有 + 文件存在 + 不是空壳」的新文件挑出来，
+	// 交给并发解析；老文件直接复用缓存，顺序仍按 names 排。
+	keep := make([]bool, len(names))
+	fresh := make([]string, 0, 8)
+	freshAt := make([]int, 0, 8)
+	for i, rel := range names {
 		p := filepath.Join(dir, rel)
-		if t, ok := byPath[filepath.Clean(p)]; ok {
-			out = append(out, t)
+		if _, ok := byPath[filepath.Clean(p)]; ok {
+			keep[i] = true
 			continue
 		}
 		fi, err := os.Stat(p)
 		if err != nil || fi.Size() < minAudioSize {
 			continue
 		}
-		out = append(out, localTrack(p))
-		added++
+		keep[i] = true
+		fresh = append(fresh, p)
+		freshAt = append(freshAt, i)
+	}
+	parsed := parseTracksParallel(fresh)
+	freshBy := make(map[int]Track, len(parsed))
+	for k, i := range freshAt {
+		freshBy[i] = parsed[k]
+	}
+
+	out := make([]Track, 0, len(names))
+	added := 0
+	for i, rel := range names {
+		if !keep[i] {
+			continue
+		}
+		if t, ok := freshBy[i]; ok {
+			out = append(out, t)
+			added++
+			continue
+		}
+		if t, ok := byPath[filepath.Clean(filepath.Join(dir, rel))]; ok {
+			out = append(out, t)
+		}
 	}
 	return out, names, added
 }
