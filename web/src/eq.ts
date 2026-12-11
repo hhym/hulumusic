@@ -38,6 +38,9 @@ export class Equalizer {
   private enabled = false
   private gains = EQ_FREQS.map(() => 0)
   private preampValue = 1
+  // 响度均衡的静态增益（dB）。和均衡器开关无关：均衡器关掉时仍然生效，
+  // 因为它补的是不同曲目之间的响度差，不是用户调的音色。
+  private loudDb = 0
 
   get ready() {
     return !!this.ac && !!this.src
@@ -183,6 +186,17 @@ export class Equalizer {
     this.apply()
   }
 
+  /** 响度均衡：传 0 表示不补不削。 */
+  setLoudnessDb(db: number) {
+    const v = Number(db)
+    this.loudDb = Number.isFinite(v) ? Math.max(-24, Math.min(12, v)) : 0
+    this.apply()
+  }
+
+  get loudnessDb() {
+    return this.loudDb
+  }
+
   /** 声道平衡：-1 全左，0 居中，1 全右。 */
   setBalance(v: number) {
     this.balance = Math.max(-1, Math.min(1, v))
@@ -209,7 +223,17 @@ export class Equalizer {
     this.filters.forEach((f, i) => {
       f.gain.value = on ? Math.max(-24, Math.min(24, this.gains[i] || 0)) : 0
     })
-    if (this.preamp) this.preamp.gain.value = on ? this.preampValue : 1
+    const base = on ? this.preampValue : 1
+    const loud = Math.pow(10, Math.max(-24, Math.min(12, this.loudDb)) / 20)
+    if (this.preamp) {
+      const target = base * loud
+      // 平滑过渡：直接赋值会在切歌时「咔」一声
+      try {
+        this.preamp.gain.setTargetAtTime(target, this.ac.currentTime, 0.12)
+      } catch {
+        this.preamp.gain.value = target
+      }
+    }
     if (this.panner) this.panner.pan.value = this.balance
     if (this.widen) {
       const k = on ? Math.min(0.35, this.surround * 0.35) : 0

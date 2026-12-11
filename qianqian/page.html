@@ -15013,6 +15013,7 @@ class Equalizer {
   enabled = false;
   gains = EQ_FREQS.map(() => 0);
   preampValue = 1;
+  loudDb = 0;
   get ready() {
     return !!this.ac && !!this.src;
   }
@@ -15140,6 +15141,14 @@ class Equalizer {
     this.enabled = v2;
     this.apply();
   }
+  setLoudnessDb(db2) {
+    const v2 = Number(db2);
+    this.loudDb = Number.isFinite(v2) ? Math.max(-24, Math.min(12, v2)) : 0;
+    this.apply();
+  }
+  get loudnessDb() {
+    return this.loudDb;
+  }
   setBalance(v2) {
     this.balance = Math.max(-1, Math.min(1, v2));
     this.apply();
@@ -15161,8 +15170,16 @@ class Equalizer {
     this.filters.forEach((f2, i) => {
       f2.gain.value = on ? Math.max(-24, Math.min(24, this.gains[i] || 0)) : 0;
     });
-    if (this.preamp)
-      this.preamp.gain.value = on ? this.preampValue : 1;
+    const base = on ? this.preampValue : 1;
+    const loud = Math.pow(10, Math.max(-24, Math.min(12, this.loudDb)) / 20);
+    if (this.preamp) {
+      const target = base * loud;
+      try {
+        this.preamp.gain.setTargetAtTime(target, this.ac.currentTime, 0.12);
+      } catch {
+        this.preamp.gain.value = target;
+      }
+    }
     if (this.panner)
       this.panner.pan.value = this.balance;
     if (this.widen) {
@@ -15241,6 +15258,143 @@ function fadeTo(a, to, ms = 160, done) {
     }
   }, 16);
   timers.set(a, id2);
+}
+const TARGET_LUFS = -16;
+const MAX_BOOST_DB = 6;
+const MAX_CUT_DB = -12;
+const MAX_BYTES = 60 << 20;
+const CACHE_KEY = "qqjt-lufs";
+const CACHE_MAX = 3e3;
+function readCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw)
+      return {};
+    const obj = JSON.parse(raw);
+    return obj && typeof obj === "object" ? obj : {};
+  } catch {
+    return {};
+  }
+}
+function cachedLufs(id2) {
+  const v2 = readCache()[id2];
+  return typeof v2 === "number" && Number.isFinite(v2) ? v2 : null;
+}
+function storeLufs(id2, lufs) {
+  try {
+    const c = readCache();
+    c[id2] = Math.round(lufs * 10) / 10;
+    const keys = Object.keys(c);
+    if (keys.length > CACHE_MAX) {
+      for (const k2 of keys.slice(0, keys.length - CACHE_MAX / 2))
+        delete c[k2];
+    }
+    localStorage.setItem(CACHE_KEY, JSON.stringify(c));
+  } catch {
+  }
+}
+function gainDbFor(lufs) {
+  const db2 = TARGET_LUFS - lufs;
+  return Math.max(MAX_CUT_DB, Math.min(MAX_BOOST_DB, db2));
+}
+const SHELF_B = [1.53512485958697, -2.69169618940638, 1.19839281085285];
+const SHELF_A = [1, -1.69065929318241, 0.73248077421585];
+const HPF_B = [1, -2, 1];
+const HPF_A = [1, -1.99004745483398, 0.99007225036621];
+function biquad(x2, b, a) {
+  const y2 = new Float32Array(x2.length);
+  const b0 = b[0], b1 = b[1], b2 = b[2], a1 = a[1], a2 = a[2];
+  let x1 = 0, x22 = 0, y1 = 0, y22 = 0;
+  for (let i = 0; i < x2.length; i++) {
+    const v2 = x2[i];
+    const o = b0 * v2 + b1 * x1 + b2 * x22 - a1 * y1 - a2 * y22;
+    x22 = x1;
+    x1 = v2;
+    y22 = y1;
+    y1 = o;
+    y2[i] = o;
+  }
+  return y2;
+}
+function loudnessOf(buf) {
+  const sr = buf.sampleRate;
+  const chs = Math.min(2, buf.numberOfChannels);
+  if (!sr || !chs || !buf.length)
+    return null;
+  const block = Math.max(1, Math.round(0.4 * sr));
+  const hop = Math.max(1, Math.round(0.1 * sr));
+  const blocks = Math.floor((buf.length - block) / hop) + 1;
+  if (blocks <= 0)
+    return null;
+  const sums = new Float64Array(blocks);
+  for (let c = 0; c < chs; c++) {
+    const k2 = biquad(biquad(buf.getChannelData(c), SHELF_B, SHELF_A), HPF_B, HPF_A);
+    for (let b = 0; b < blocks; b++) {
+      const start = b * hop;
+      let acc = 0;
+      for (let i = start; i < start + block; i++)
+        acc += k2[i] * k2[i];
+      sums[b] += acc / block;
+    }
+  }
+  const absGate = 1e-7;
+  let kept = 0;
+  let total = 0;
+  const above = [];
+  for (let b = 0; b < blocks; b++) {
+    const z2 = sums[b] / chs;
+    if (z2 > absGate) {
+      above.push(z2);
+      total += z2;
+      kept++;
+    }
+  }
+  if (!kept)
+    return null;
+  const relGate = total / kept / 10;
+  let sum = 0;
+  let n2 = 0;
+  for (const z2 of above) {
+    if (z2 > relGate) {
+      sum += z2;
+      n2++;
+    }
+  }
+  if (!n2)
+    return null;
+  const mean = sum / n2;
+  if (!(mean > 0))
+    return null;
+  return -0.691 + 10 * Math.log10(mean);
+}
+async function measureUrl(url) {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok)
+      return null;
+    const len = Number(res.headers.get("content-length") || 0);
+    if (len > MAX_BYTES)
+      return null;
+    const data = await res.arrayBuffer();
+    if (data.byteLength > MAX_BYTES)
+      return null;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC)
+      return null;
+    const ac2 = new AC();
+    let buf;
+    try {
+      buf = await ac2.decodeAudioData(data);
+    } finally {
+      try {
+        await ac2.close();
+      } catch {
+      }
+    }
+    return loudnessOf(buf);
+  } catch {
+    return null;
+  }
 }
 function useMediaSession({ audio, cur, playing, onToggle, onStep, onSeek }) {
   const fns = react.exports.useRef({ onToggle, onStep, onSeek });
@@ -16394,7 +16548,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.75";
+const BUILD_TAG = "3.3.76";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{
@@ -16696,6 +16850,10 @@ function App() {
   const [showEq, setShowEq] = react.exports.useState(true);
   const eqRef = react.exports.useRef(null);
   const [eqOn, setEqOn] = react.exports.useState(false);
+  const [loudOn, setLoudOn] = react.exports.useState(() => localStorage.getItem("qqjt-loud") !== "0");
+  const loudRef = react.exports.useRef(loudOn);
+  loudRef.current = loudOn;
+  const loudBusy = react.exports.useRef(/* @__PURE__ */ new Set());
   const [eqGains, setEqGains] = react.exports.useState(() => {
     try {
       const v2 = JSON.parse(localStorage.getItem("qqjt-eq") || "{}");
@@ -16746,6 +16904,50 @@ function App() {
     await eq.resume();
     return eq.analysts;
   }, []);
+  const applyLoudness = react.exports.useCallback(async (id2, url) => {
+    const eq = eqRef.current || (eqRef.current = new Equalizer());
+    eq.setLoudnessDb(0);
+    if (!loudRef.current || !/^https?:/.test(url))
+      return;
+    let lufs = cachedLufs(id2);
+    if (lufs == null) {
+      if (loudBusy.current.has(id2))
+        return;
+      loudBusy.current.add(id2);
+      try {
+        lufs = await measureUrl(url);
+      } finally {
+        loudBusy.current.delete(id2);
+      }
+      if (lufs == null)
+        return;
+      storeLufs(id2, lufs);
+    }
+    if (curWant.current !== id2)
+      return;
+    const el2 = audio.current;
+    if (!el2)
+      return;
+    if (!eq.ready) {
+      const ok2 = await eq.attach(el2);
+      if (!ok2)
+        return;
+    }
+    await eq.resume();
+    eq.setLoudnessDb(gainDbFor(lufs));
+  }, []);
+  const toggleLoud = () => {
+    setLoudOn((v2) => {
+      const n2 = !v2;
+      try {
+        localStorage.setItem("qqjt-loud", n2 ? "1" : "0");
+      } catch {
+      }
+      if (!n2)
+        (eqRef.current || (eqRef.current = new Equalizer())).setLoudnessDb(0);
+      return n2;
+    });
+  };
   const toggleEq = async () => {
     const {
       el: el2,
@@ -17542,6 +17744,7 @@ function App() {
       pendingPos.current = null;
       fadeTo(a, volume, 200);
       setPlaying(true);
+      void applyLoudness(t2.id, a.currentSrc || url);
       const selfId = t2.id;
       window.setTimeout(() => {
         const a2 = audio.current;
@@ -21034,6 +21237,11 @@ function App() {
                 title: "\u5F00\u5173\u5747\u8861\u5668\uFF08\u771F\u5B9E\u4F5C\u7528\u4E8E\u97F3\u9891\uFF09",
                 onClick: toggleEq,
                 children: "ON"
+              }), /* @__PURE__ */ jsx("button", {
+                className: loudOn ? "on" : "off",
+                title: "\u54CD\u5EA6\u5747\u8861\uFF1A\u6309\u6BCF\u9996\u6B4C\u7684\u54CD\u5EA6\u8865/\u524A\u5230 -16 LUFS\uFF0C\u5207\u6B4C\u4E0D\u7528\u518D\u62E7\u97F3\u91CF",
+                onClick: toggleLoud,
+                children: "LOUD"
               }), /* @__PURE__ */ jsx("button", {
                 onClick: resetEq,
                 children: "RESET"

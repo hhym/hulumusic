@@ -22,6 +22,7 @@ import PluginHome from './PluginHome'
 import {Equalizer, EQ_FREQS, EQ_PRESETS} from './eq'
 // ── 播放层（3.1.3 自 beta152 合并）：音量渐变 / 系统媒体键 / 会话恢复 / 并发限流 / 封面池
 import {fadeTo, stopFade} from './player/fade'
+import {cachedLufs, storeLufs, gainDbFor, measureUrl} from './loudness'
 import {useMediaSession} from './player/mediaSession'
 import {loadSession, saveSession} from './player/session'
 import {withTimeout as withTimeoutSignal, isCancelled} from './player/limit'
@@ -211,7 +212,7 @@ const fmt = (ms: number) => {
   const s = Math.round(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
-const BUILD_TAG = '3.3.75'
+const BUILD_TAG = '3.3.76'
 const srcName = (s: string) =>
   s === 'qq' ? 'QQ' : s === 'ne' ? '网易云' : s === 'radio' ? '电台' : s === 'pod' ? '听书'
   : s === 'plugin' ? '插件' : s === 'local' ? '本地' : s
@@ -470,6 +471,11 @@ export default function App() {
   // 均衡器：10 段增益（dB）、前置增益、开关与预设序号
   const eqRef = useRef<Equalizer | null>(null)
   const [eqOn, setEqOn] = useState(false)
+  // 响度均衡：默认开。按曲目响度补/削到 -16 LUFS，存的只是每首一个数字。
+  const [loudOn, setLoudOn] = useState<boolean>(() => localStorage.getItem('qqjt-loud') !== '0')
+  const loudRef = useRef(loudOn)
+  loudRef.current = loudOn
+  const loudBusy = useRef<Set<string>>(new Set())
   const [eqGains, setEqGains] = useState<number[]>(() => {
     try {
       const v = JSON.parse(localStorage.getItem('qqjt-eq') || '{}')
@@ -514,6 +520,44 @@ export default function App() {
     await eq.resume()
     return eq.analysts
   }, [])
+
+  // 响度均衡：先查缓存，没有就把整段拉下来量一次（BS.1770），量完再套增益。
+  // 量不出来（跨源、格式不认、太大）就什么都不做，绝不影响正常播放。
+  const applyLoudness = useCallback(async (id: string, url: string) => {
+    const eq = eqRef.current || (eqRef.current = new Equalizer())
+    eq.setLoudnessDb(0)
+    if (!loudRef.current || !/^https?:/.test(url)) return
+    let lufs = cachedLufs(id)
+    if (lufs == null) {
+      if (loudBusy.current.has(id)) return
+      loudBusy.current.add(id)
+      try {
+        lufs = await measureUrl(url)
+      } finally {
+        loudBusy.current.delete(id)
+      }
+      if (lufs == null) return
+      storeLufs(id, lufs)
+    }
+    // 量完可能已经切歌了，别把上一首的增益套到这一首上
+    if (curWant.current !== id) return
+    const el = audio.current
+    if (!el) return
+    if (!eq.ready) {
+      const ok = await eq.attach(el)
+      if (!ok) return
+    }
+    await eq.resume()
+    eq.setLoudnessDb(gainDbFor(lufs))
+  }, [])
+  const toggleLoud = () => {
+    setLoudOn((v) => {
+      const n = !v
+      try { localStorage.setItem('qqjt-loud', n ? '1' : '0') } catch { /* 忽略 */ }
+      if (!n) (eqRef.current || (eqRef.current = new Equalizer())).setLoudnessDb(0)
+      return n
+    })
+  }
   const toggleEq = async () => {    const {el, eq} = eqReady()
     if (eqOn) {
       eq.setEnabled(false)
@@ -1171,6 +1215,7 @@ export default function App() {
       pendingPos.current = null
       fadeTo(a, volume, 200)
       setPlaying(true)
+      void applyLoudness(t.id, a.currentSrc || url)
       // 自检：3 秒后已经缓冲好了但时间还在 0，说明这段流浏览器认了却不解码（进度条不动=没声音）
       const selfId = t.id
       window.setTimeout(() => {
@@ -3286,6 +3331,7 @@ async function explainPlayFail(url: string, e: any): Promise<string> {
             <span className="t">{skinTheme === 'tt' || skinTheme === 'hifi' || skinTheme === 'steel' || skinTheme === 'neon' || skinTheme === 'casse' ? 'EQUALIZER 均衡器' : '均衡器'}</span>
               <div className="sk-eq-on">
                 <button className={eqOn ? 'on' : 'off'} title="开关均衡器（真实作用于音频）" onClick={toggleEq}>ON</button>
+                <button className={loudOn ? 'on' : 'off'} title="响度均衡：按每首歌的响度补/削到 -16 LUFS，切歌不用再拧音量" onClick={toggleLoud}>LOUD</button>
                 <button onClick={resetEq}>RESET</button>
                 <button title={eqPreset >= 0 ? '当前预设：' + EQ_PRESETS[eqPreset].name : '预设'} onClick={nextPreset}>PRESETS</button>
               </div>
