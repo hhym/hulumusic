@@ -138,7 +138,14 @@ func runApp() {
 	dir := dataDirPath()
 	bootLog("=== 启动，数据目录 %s", dir)
 	if !mygo.App.RequestSingleInstanceLock() {
-		bootLog("已有实例在运行，本次退出")
+		// 第二次双击：先试着让已经开着的窗口回到前台（迷你模式下尤其需要），
+		// 叫得到就安静退出，叫不到才提示用户自己去任务管理器处理。
+		bootLog("已有实例在运行，尝试唤起它的窗口")
+		if qianqian.RaiseExisting() {
+			bootLog("已唤起正在运行的窗口，本次退出")
+			os.Exit(0)
+		}
+		bootLog("没找到在运行的窗口（可能是上次崩溃留下的残留），提示用户")
 		showMessage("葫芦音乐", "程序已经在运行了，请先在任务栏/托盘里找到已打开的窗口。\n如果找不到，请在任务管理器里结束「葫芦音乐.exe」后重试。", false)
 		os.Exit(0)
 	}

@@ -50,6 +50,7 @@ func (a *App) ensureProxy() string {
 		mux.HandleFunc("/desklrc/zoom", handleDlZoom)
 		mux.HandleFunc("/desklrc/off", handleDlOff)
 		// 内置黑胶封面池：前端 cover 为空时按曲目 id 挑一张（/cover/vinyl-0N.jpg）
+		mux.HandleFunc("/raise", a.handleRaise)
 		mux.HandleFunc("/cover/loc", handleLocalCover)
 		mux.HandleFunc("/cover/", handleCover)
 		// 界面也从这个真实 origin 提供。about:blank（NavigateToString）

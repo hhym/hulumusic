@@ -17,6 +17,7 @@ import (
 // Quit 供迷你卡右上角的关闭按钮用：直接退出进程，不是把窗口还原回桌面。
 // 关窗前会走 OnBeforeClose，日志里能看到「窗口被要求关闭」这一行。
 func (a *App) Quit() {
+	removeInstance() // 正常退出就把 instance.json 删掉，别留一个死端口
 	mygo.App.Quit()
 }
 
@@ -114,6 +115,8 @@ func (a *App) startup(ctx context.Context) {
 	// 每次启动先落一行版本，排查插件问题时一眼就能确认跑的是哪个 exe。
 	procLog("[" + time.Now().Format("2006-01-02 15:04:05") + "] boot " + appVersion + "\n")
 	a.ensureProxy()
+	// 把「本实例的端口 + 口令」落盘，第二次双击 exe 时靠它把窗口叫回来
+	a.writeInstance()
 	a.libPth = filepath.Join(dataDir(), "library.json")
 	a.loadLibrary()
 	// 本地乐库：把上次授权过的音乐目录装进代理白名单
