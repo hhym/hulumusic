@@ -22,6 +22,16 @@ var lyricBridgeLastSize atomic.Int64
 
 const lyricBridgeMinCap = 256 << 10
 
+// 上一份索引的磁盘内容与 size/mod 表，进程内缓存一份。
+//
+// 实测（PXOS，3.3.87）单次写盘拆开是「读上一份 464ms / 组装 166ms / 写盘 80ms」：
+// 真正的成本在把 400 KB 索引从磁盘读回来（Windows 上这段被 Defender 摸一遍）。
+// 每个进程只需要读一次，之后切歌、重扫都直接比内存里的那份。
+var (
+	lyricBridgePrevBytes []byte
+	lyricBridgePrevMap   map[string][2]int64
+)
+
 // 插件配置只点一次（见 writeLyricBridgeIndex 里的说明）。
 var lyricBridgePointed atomic.Bool
 
@@ -113,17 +123,21 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 	// 没必要每次启动对 1657 个文件逐个 Stat（真机上这一串 hit 磁盘能拖住
 	// 后续好几个方法调用，beta148 日志里 5 秒的空白就是它）。
 	readT0 := time.Now()
-	prevBytes, _ := os.ReadFile(lyricBridgePath())
-	prev := map[string][2]int64{}
-	if prevBytes != nil {
-		var old lyricBridgeIndex
-		if json.Unmarshal(prevBytes, &old) == nil {
-			for _, r := range old.Tracks {
-				if r.Path != "" {
-					prev[r.Path] = [2]int64{r.Size, r.Mod}
+	prevBytes, prev := lyricBridgePrevBytes, lyricBridgePrevMap
+	if prev == nil {
+		prevBytes, _ = os.ReadFile(lyricBridgePath())
+		prev = make(map[string][2]int64, len(prevBytes)/240+8)
+		if prevBytes != nil {
+			var old lyricBridgeIndex
+			if json.Unmarshal(prevBytes, &old) == nil {
+				for _, r := range old.Tracks {
+					if r.Path != "" {
+						prev[r.Path] = [2]int64{r.Size, r.Mod}
+					}
 				}
 			}
 		}
+		lyricBridgePrevBytes, lyricBridgePrevMap = prevBytes, prev
 	}
 	readMs = time.Since(readT0).Milliseconds()
 	buildT0 := time.Now()
@@ -180,6 +194,7 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 	}
 	b := bytes.TrimRight(buf.Bytes(), "\n")
 	lyricBridgeLastSize.Store(int64(len(b)))
+	rememberLyricBridgePrev(b, rows)
 	buildMs = time.Since(buildT0).Milliseconds()
 	// 内容和上一份完全一样就什么都不做：插件那边看到的是同一份索引，
 	// 重写一遍只会让它在读盘的瞬间拿到半截文件再回退成空库缓存一分钟。
@@ -222,6 +237,18 @@ func writeLyricBridgeIndex(tracks []Track, first string) (int, string) {
 		BootLine(fmt.Sprintf("歌词索引 复用 %d 首的 size/mod，新测 %d 首", len(rows)-stats, stats))
 	}
 	return len(rows), ""
+}
+
+// rememberLyricBridgePrev 把刚写出去的这份记进内存缓存，下次切歌不用再读盘。
+// 只存 size/mod，和插件关心的字段一致。
+func rememberLyricBridgePrev(b []byte, rows []lyricBridgeTrack) {
+	m := make(map[string][2]int64, len(rows))
+	for _, r := range rows {
+		if r.Path != "" {
+			m[r.Path] = [2]int64{r.Size, r.Mod}
+		}
+	}
+	lyricBridgePrevBytes, lyricBridgePrevMap = b, m
 }
 
 // pointLyricPluginsAtBridge 让已知的歌词插件读这份索引。只在用户没设置过

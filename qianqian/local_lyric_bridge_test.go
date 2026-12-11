@@ -25,6 +25,12 @@ func bridgeTrack(t *testing.T, dir, name string) Track {
 	}
 }
 
+// 包级缓存跨用例共享，每个用例开头清一次。
+func resetLyricBridgeCache(t *testing.T) {
+	t.Helper()
+	lyricBridgePrevBytes, lyricBridgePrevMap = nil, nil
+}
+
 func readBridge(t *testing.T) lyricBridgeIndex {
 	t.Helper()
 	b, err := os.ReadFile(lyricBridgePath())
@@ -40,6 +46,7 @@ func readBridge(t *testing.T) lyricBridgeIndex {
 
 // 写入后按给定曲目顺序落盘，first 那首排最前。
 func TestLyricBridgeHeadFirst(t *testing.T) {
+	resetLyricBridgeCache(t)
 	t.Setenv("HULU_DATA_DIR", t.TempDir())
 	music := t.TempDir()
 	a := bridgeTrack(t, music, "a.mp3")
@@ -79,6 +86,7 @@ func mustPath(t *testing.T, tr Track) string {
 
 // 同一份曲库再写一次：内容没变就不该动文件（避免插件读到半截 JSON）。
 func TestLyricBridgeSkipUnchanged(t *testing.T) {
+	resetLyricBridgeCache(t)
 	t.Setenv("HULU_DATA_DIR", t.TempDir())
 	music := t.TempDir()
 	a := bridgeTrack(t, music, "a.mp3")
@@ -122,6 +130,7 @@ func TestLyricBridgeSkipUnchanged(t *testing.T) {
 
 // 曲库为空时保留上一份可用的索引，不能覆盖成空。
 func TestLyricBridgeKeepOnEmpty(t *testing.T) {
+	resetLyricBridgeCache(t)
 	t.Setenv("HULU_DATA_DIR", t.TempDir())
 	music := t.TempDir()
 	a := bridgeTrack(t, music, "a.mp3")
@@ -139,6 +148,7 @@ func TestLyricBridgeKeepOnEmpty(t *testing.T) {
 
 // 快照有货就不该再走扫库那条链。
 func TestLyricBridgeSourcePrefersSnap(t *testing.T) {
+	resetLyricBridgeCache(t)
 	t.Setenv("HULU_DATA_DIR", t.TempDir())
 	music := t.TempDir()
 	a := bridgeTrack(t, music, "a.mp3")
@@ -182,5 +192,32 @@ func BenchmarkLyricBridgeSteady(b *testing.B) {
 		if _, e := writeLyricBridgeIndex(tracks, ""); e != "" {
 			b.Fatalf("写入失败: %s", e)
 		}
+	}
+}
+
+// 索引读进内存后就不再碰磁盘：把文件搬走照样能继续写。
+func TestLyricBridgePrevCacheNoDisk(t *testing.T) {
+	resetLyricBridgeCache(t)
+	t.Setenv("HULU_DATA_DIR", t.TempDir())
+	music := t.TempDir()
+	a := bridgeTrack(t, music, "a.mp3")
+	b := bridgeTrack(t, music, "b.mp3")
+
+	if _, e := writeLyricBridgeIndex([]Track{a, b}, ""); e != "" {
+		t.Fatalf("首写失败: %s", e)
+	}
+	// 模拟文件被外部删除：缓存还在，不该报错也不该丢 size/mod。
+	if err := os.Remove(lyricBridgePath()); err != nil {
+		t.Fatal(err)
+	}
+	if _, e := writeLyricBridgeIndex([]Track{a, b}, b.ID); e != "" {
+		t.Fatalf("缓存后写入失败: %s", e)
+	}
+	idx := readBridge(t)
+	if len(idx.Tracks) != 2 || idx.Tracks[0].Path != mustPath(t, b) {
+		t.Fatalf("缓存后写入不正确: %+v", idx.Tracks)
+	}
+	if idx.Tracks[0].Size == 0 {
+		t.Fatal("缓存里的 size 丢了")
 	}
 }

@@ -1,5 +1,5 @@
 {
-  "version": "3.3.87",
+  "version": "3.3.88",
   "url": "https://github.com/hhym/hulumusic/releases",
-  "notes": "歌词索引：改用预分配+顺序编码（省掉反复扩容拷贝），日志一行打出三段耗时（读上一份/组装/写盘），便于定位真机 IO 慢还是拼接慢。"
+  "notes": "歌词索引：上一份索引与 size/mod 表进程内缓存，切歌不再回读 400KB 索引；实测单次写盘 713ms→预计 100ms 级。"
 }
