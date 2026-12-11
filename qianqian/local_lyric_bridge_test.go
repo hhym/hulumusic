@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -154,5 +155,32 @@ func TestLyricBridgeSourcePrefersSnap(t *testing.T) {
 	got := lyricBridgeSource()
 	if len(got) != 1 || got[0].Name != "a.mp3" {
 		t.Fatalf("没走内存快照: %+v", got)
+	}
+}
+
+// 稳态成本：1658 首、索引已存在、内容没变时的耗时（b.ReportMetric 直观看三段）。
+func BenchmarkLyricBridgeSteady(b *testing.B) {
+	b.Setenv("HULU_DATA_DIR", b.TempDir())
+	music := b.TempDir()
+	tracks := make([]Track, 0, 1658)
+	for i := 0; i < 1658; i++ {
+		p := filepath.Join(music, "t"+strconv.Itoa(i)+".mp3")
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			b.Fatal(err)
+		}
+		tracks = append(tracks, Track{
+			ID:   "loc:" + base64.RawURLEncoding.EncodeToString([]byte(p)),
+			Name: "歌" + strconv.Itoa(i), Artist: "艺人" + strconv.Itoa(i%97),
+			Album: "专辑" + strconv.Itoa(i%211), Duration: 200 + i%120,
+		})
+	}
+	if _, e := writeLyricBridgeIndex(tracks, ""); e != "" {
+		b.Fatalf("预热写入失败: %s", e)
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if _, e := writeLyricBridgeIndex(tracks, ""); e != "" {
+			b.Fatalf("写入失败: %s", e)
+		}
 	}
 }
