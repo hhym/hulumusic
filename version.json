@@ -1,5 +1,5 @@
 {
-  "version": "3.3.91",
+  "version": "3.3.92",
   "url": "https://github.com/hhym/hulumusic/releases",
-  "notes": "首页送达优化：整页字节只转换一次（不再每请求拷 1.8MB），支持 gzip（1.80MB→0.82MB）；首请求记一行协商结果，便于确认 WebView 是否声明 gzip。"
+  "notes": "一键更新：检查到新版可直接下载（sha256 校验）并重启安装，失败时原程序不动；设置页新增「一键更新 / 重启安装」。"
 }

@@ -7749,6 +7749,9 @@ function SettingsPage({
   const [diagBusy, setDiagBusy] = react.exports.useState(false);
   const [upd, setUpd] = react.exports.useState(null);
   const [updBusy, setUpdBusy] = react.exports.useState(false);
+  const [pkgBusy, setPkgBusy] = react.exports.useState(false);
+  const [pkgMsg, setPkgMsg] = react.exports.useState("");
+  const [pendingPath, setPendingPath] = react.exports.useState("");
   const [err, setErr] = react.exports.useState("");
   const [loading, setLoading] = react.exports.useState(true);
   const [activePlugins, setActivePlugins] = react.exports.useState([]);
@@ -7921,6 +7924,48 @@ function SettingsPage({
         setErr(r2);
     } catch (e) {
       setErr(String((e == null ? void 0 : e.message) || e));
+    }
+  }
+  react.exports.useEffect(() => {
+    callM$1("PendingUpdate").then((p2) => {
+      if (typeof p2 === "string" && p2.trim())
+        setPendingPath(p2);
+    }).catch(() => {
+    });
+  }, []);
+  async function downloadPkg() {
+    if (pkgBusy)
+      return;
+    setPkgBusy(true);
+    setPkgMsg("\u6B63\u5728\u4E0B\u8F7D\u2026\uFF08\u7EA6 20 MB\uFF09");
+    try {
+      const r2 = await callM$1("DownloadUpdate");
+      if (r2 && typeof r2 === "object") {
+        setPkgMsg(r2.msg || "");
+        if (r2.ok)
+          setPendingPath(r2.path || "");
+      } else {
+        setPkgMsg("\u4E0B\u8F7D\u6CA1\u6709\u8FD4\u56DE\u5185\u5BB9");
+      }
+    } catch (e) {
+      setPkgMsg(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setPkgBusy(false);
+    }
+  }
+  async function applyPkg() {
+    if (pkgBusy)
+      return;
+    setPkgBusy(true);
+    setPkgMsg("\u6B63\u5728\u91CD\u542F\u5B89\u88C5\u2026");
+    try {
+      const r2 = await callM$1("ApplyUpdate");
+      if (r2 && typeof r2 === "object")
+        setPkgMsg(r2.msg || "");
+    } catch (e) {
+      setPkgMsg(String((e == null ? void 0 : e.message) || e));
+    } finally {
+      setPkgBusy(false);
     }
   }
   async function runDiag() {
@@ -8197,13 +8242,32 @@ function SettingsPage({
             onClick: checkUpdate,
             disabled: updBusy,
             children: "\u68C0\u67E5"
-          }), (upd == null ? void 0 : upd.hasNew) ? /* @__PURE__ */ jsx("button", {
+          }), pendingPath ? /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: applyPkg,
+            disabled: pkgBusy,
+            children: "\u91CD\u542F\u5B89\u88C5"
+          }) : (upd == null ? void 0 : upd.canAuto) ? /* @__PURE__ */ jsx("button", {
+            className: "mini-btn",
+            onClick: downloadPkg,
+            disabled: pkgBusy,
+            children: "\u4E00\u952E\u66F4\u65B0"
+          }) : null, (upd == null ? void 0 : upd.hasNew) ? /* @__PURE__ */ jsx("button", {
             className: "mini-btn",
             onClick: openUpdate,
             children: "\u53BB\u4E0B\u8F7D"
           }) : null]
         })]
-      }), (upd == null ? void 0 : upd.notes) ? /* @__PURE__ */ jsxs("div", {
+      }), pkgMsg ? /* @__PURE__ */ jsxs("div", {
+        className: "set-row",
+        children: [/* @__PURE__ */ jsx("label", {
+          children: "\u66F4\u65B0\u5305"
+        }), /* @__PURE__ */ jsx("span", {
+          className: "ellipsis",
+          title: pkgMsg,
+          children: pkgMsg
+        })]
+      }) : null, (upd == null ? void 0 : upd.notes) ? /* @__PURE__ */ jsxs("div", {
         className: "set-row",
         children: [/* @__PURE__ */ jsx("label", {
           children: "\u66F4\u65B0\u5185\u5BB9"
@@ -16733,7 +16797,7 @@ const fmt = (ms) => {
   const s = Math.round(ms / 1e3);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const BUILD_TAG = "3.3.91";
+const BUILD_TAG = "3.3.92";
 const srcName = (s) => s === "qq" ? "QQ" : s === "ne" ? "\u7F51\u6613\u4E91" : s === "radio" ? "\u7535\u53F0" : s === "pod" ? "\u542C\u4E66" : s === "plugin" ? "\u63D2\u4EF6" : s === "local" ? "\u672C\u5730" : s;
 const POD_KEYWORDS = ["\u6709\u58F0\u4E66", "\u90ED\u5FB7\u7EB2", "\u4E09\u56FD\u6F14\u4E49", "\u7761\u524D\u6545\u4E8B", "\u76F8\u58F0", "\u82F1\u8BED\u64AD\u5BA2", "\u513F\u7AE5\u6545\u4E8B", "\u5386\u53F2"];
 const POD_PLATFORMS = [{

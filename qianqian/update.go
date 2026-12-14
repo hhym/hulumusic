@@ -31,6 +31,10 @@ type UpdateInfo struct {
 	URL       string `json:"url"`
 	Notes     string `json:"notes"`
 	HasNew    bool   `json:"hasNew"`
+	// 下面两项有值才说明"能一键更新"（只告诉你地址的那条老路还在）。
+	Pkg       string `json:"pkg"`
+	SHA256    string `json:"sha256"`
+	CanAuto   bool   `json:"canAuto"`
 	CheckedAt string `json:"checkedAt"`
 	Err       string `json:"err"`
 }
@@ -39,6 +43,9 @@ type updateManifest struct {
 	Version string `json:"version"`
 	URL     string `json:"url"`
 	Notes   string `json:"notes"`
+	// 可选：新版 exe 直链与它的 sha256。都给了才能一键更新。
+	Pkg    string `json:"pkg"`
+	SHA256 string `json:"sha256"`
 }
 
 // CheckUpdate 拉取 version.json 并与当前版本比较。
@@ -82,7 +89,10 @@ func (a *App) CheckUpdate() UpdateInfo {
 		info.URL = url
 	}
 	info.Notes = strings.TrimSpace(m.Notes)
+	info.Pkg = strings.TrimSpace(m.Pkg)
+	info.SHA256 = strings.ToLower(strings.TrimSpace(m.SHA256))
 	info.HasNew = verLess(appVersion, info.Latest)
+	info.CanAuto = info.HasNew && info.Pkg != "" && info.SHA256 != ""
 	a.lastUpd.Store(info)
 	return info
 }

@@ -126,6 +126,21 @@ func (x API) OpenUpdate() string {
 	return x.App.OpenUpdate()
 }
 
+// DownloadUpdate 下载新版 exe 到本程序旁边并校验 sha256。
+func (x API) DownloadUpdate() UpdateResult {
+	return x.App.DownloadUpdate()
+}
+
+// ApplyUpdate 用外部脚本换掉自己并重启；调用后本进程会退出。
+func (x API) ApplyUpdate() UpdateResult {
+	return x.App.ApplyUpdate()
+}
+
+// PendingUpdate 返回已下载待安装的文件路径（空串表示没有）。
+func (x API) PendingUpdate() string {
+	return x.App.PendingUpdate()
+}
+
 func (x API) SetMiniMode(on any) string {
 	return x.App.SetMiniMode(as[bool](on))
 }

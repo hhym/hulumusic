@@ -64,8 +64,23 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
   const [diag, setDiag] = useState<{path?: string; text?: string; err?: string} | null>(null)
   const [diagBusy, setDiagBusy] = useState(false)
   // 更新检查：绿色版没有安装器，只能靠一个 version.json 自己比对
-  const [upd, setUpd] = useState<{ current?: string; latest?: string; url?: string; notes?: string; hasNew?: boolean; checkedAt?: string; err?: string } | null>(null)
+  const [upd, setUpd] = useState<{
+    current?: string
+    latest?: string
+    url?: string
+    notes?: string
+    hasNew?: boolean
+    canAuto?: boolean
+    pkg?: string
+    sha256?: string
+    checkedAt?: string
+    err?: string
+  } | null>(null)
   const [updBusy, setUpdBusy] = useState(false)
+  // 一键更新：pkg 阶段（下载/安装）与下载好待安装的文件路径
+  const [pkgBusy, setPkgBusy] = useState(false)
+  const [pkgMsg, setPkgMsg] = useState('')
+  const [pendingPath, setPendingPath] = useState('')
   const [err, setErr] = useState('')
   const [loading, setLoading] = useState(true)
   const [activePlugins, setActivePlugins] = useState<any[]>([])
@@ -216,6 +231,46 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
       if (typeof r === 'string' && r.trim()) setErr(r)
     } catch (e: any) {
       setErr(String(e?.message || e))
+    }
+  }
+
+  // 打开设置页时问一次：上次是不是已经下载好但没装
+  useEffect(() => {
+    callM<any>('PendingUpdate')
+      .then((p) => { if (typeof p === 'string' && p.trim()) setPendingPath(p) })
+      .catch(() => {})
+  }, [])
+
+  async function downloadPkg() {
+    if (pkgBusy) return
+    setPkgBusy(true)
+    setPkgMsg('正在下载…（约 20 MB）')
+    try {
+      const r: any = await callM<any>('DownloadUpdate')
+      if (r && typeof r === 'object') {
+        setPkgMsg(r.msg || '')
+        if (r.ok) setPendingPath(r.path || '')
+      } else {
+        setPkgMsg('下载没有返回内容')
+      }
+    } catch (e: any) {
+      setPkgMsg(String(e?.message || e))
+    } finally {
+      setPkgBusy(false)
+    }
+  }
+
+  async function applyPkg() {
+    if (pkgBusy) return
+    setPkgBusy(true)
+    setPkgMsg('正在重启安装…')
+    try {
+      const r: any = await callM<any>('ApplyUpdate')
+      if (r && typeof r === 'object') setPkgMsg(r.msg || '')
+    } catch (e: any) {
+      setPkgMsg(String(e?.message || e))
+    } finally {
+      setPkgBusy(false)
     }
   }
 
@@ -387,9 +442,20 @@ export default function SettingsPage({ theme, onTheme, icon, onIcon, accounts, o
                       : '未检查'}
             </span>
             <button className="mini-btn" onClick={checkUpdate} disabled={updBusy}>检查</button>
+            {pendingPath ? (
+              <button className="mini-btn" onClick={applyPkg} disabled={pkgBusy}>重启安装</button>
+            ) : upd?.canAuto ? (
+              <button className="mini-btn" onClick={downloadPkg} disabled={pkgBusy}>一键更新</button>
+            ) : null}
             {upd?.hasNew ? <button className="mini-btn" onClick={openUpdate}>去下载</button> : null}
           </div>
         </div>
+        {pkgMsg ? (
+          <div className="set-row">
+            <label>更新包</label>
+            <span className="ellipsis" title={pkgMsg}>{pkgMsg}</span>
+          </div>
+        ) : null}
         {upd?.notes ? (
           <div className="set-row">
             <label>更新内容</label>

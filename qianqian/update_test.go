@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -98,5 +99,35 @@ func TestCheckUpdateFailures(t *testing.T) {
 	os.WriteFile(filepath.Join(dataDir(), "settings.json"), []byte(`{"updateUrl":"http://127.0.0.1:1/version.json"}`), 0o644)
 	if info := a.CheckUpdate(); info.Err == "" {
 		t.Fatalf("连不上应报错，实际 %+v", info)
+	}
+}
+
+// 带 pkg + sha256 的清单才算"可一键更新"；少一样就只能走手工下载。
+func TestCheckUpdateCanAuto(t *testing.T) {
+	t.Setenv("HULU_DATA_DIR", t.TempDir())
+
+	cases := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"都给", `{"version":"9.9.9","pkg":"https://example.com/a.exe","sha256":"` + strings.Repeat("a", 64) + `"}`, true},
+		{"缺 sha", `{"version":"9.9.9","pkg":"https://example.com/a.exe"}`, false},
+		{"缺 pkg", `{"version":"9.9.9","sha256":"` + strings.Repeat("a", 64) + `"}`, false},
+		{"都没有", `{"version":"9.9.9","url":"https://example.com/dl"}`, false},
+	}
+	for _, c := range cases {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(c.body))
+		}))
+		os.WriteFile(filepath.Join(dataDir(), "settings.json"), []byte(`{"updateUrl":"`+srv.URL+`"}`), 0o644)
+		info := (&App{}).CheckUpdate()
+		if info.Err != "" {
+			t.Fatalf("%s: 不该出错 %s", c.name, info.Err)
+		}
+		if info.CanAuto != c.want {
+			t.Errorf("%s: CanAuto=%v want %v", c.name, info.CanAuto, c.want)
+		}
+		srv.Close()
 	}
 }
