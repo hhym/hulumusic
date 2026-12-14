@@ -5,8 +5,8 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -24,6 +25,9 @@ import (
    前端 <audio> 直接拉三方地址会被 Referer/防盗链拦（网易云、QQ 都要特定头），
    而且跨域 m3u8 也麻烦。所以本地起一个 HTTP 服务，把目标 URL 编码进 query，
    由 Go 带上正确的头去取，再原样转发给播放器。 */
+
+// pageServeLog 保证「首页送达」那行诊断日志只打一次。
+var pageServeLog atomic.Bool
 
 var (
 	proxyOnce  sync.Once
@@ -62,7 +66,27 @@ func (a *App) ensureProxy() string {
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
-			_, _ = w.Write([]byte(Page()))
+			w.Header().Set("Vary", "Accept-Encoding")
+			// 带 gzip 的请求给压缩版（只压一次，见 PageGzip），其余给原始字节。
+			gz := PageGzip()
+			useGzip := len(gz) > 0 && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
+			// 只在第一次请求时记一行：WebView 到底支不支持 gzip，得从真机日志看，
+			// 不能靠猜（不支持的话这行会明确写“未声明”）。
+			if pageServeLog.CompareAndSwap(false, true) {
+				if useGzip {
+					BootLine(fmt.Sprintf("首页送达 首次请求：gzip %d KB（原文 %d KB，Accept-Encoding=%q）",
+						len(gz)/1024, len(PageBytes())/1024, r.Header.Get("Accept-Encoding")))
+				} else {
+					BootLine(fmt.Sprintf("首页送达 首次请求：未声明 gzip（Accept-Encoding=%q），发原始 %d KB",
+						r.Header.Get("Accept-Encoding"), len(PageBytes())/1024))
+				}
+			}
+			if useGzip {
+				w.Header().Set("Content-Encoding", "gzip")
+				_, _ = w.Write(gz)
+				return
+			}
+			_, _ = w.Write(PageBytes())
 		})
 		srv := &http.Server{Handler: mux}
 		go srv.Serve(ln)
