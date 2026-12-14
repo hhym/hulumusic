@@ -1,5 +1,7 @@
 {
   "version": "3.3.92",
   "url": "https://github.com/hhym/hulumusic/releases",
-  "notes": "一键更新：检查到新版可直接下载（sha256 校验）并重启安装，失败时原程序不动；设置页新增「一键更新 / 重启安装」。"
+  "notes": "一键更新：检查到新版可直接下载（sha256 校验）并重启安装，失败时原程序不动；设置页新增「一键更新 / 重启安装」。",
+  "pkg": "https://aka.doubaocdn.com/s/EBJPI5BFF5",
+  "sha256": "a829e43b9c41efdc7d10facee8c480520af975eab6998ed9ed355244d1c932b9"
 }
