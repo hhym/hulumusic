@@ -25,7 +25,11 @@ func TestSwapAndRestartReal(t *testing.T) {
 	if dir == "" {
 		t.Fatal("没设 HULU_SWAP_DIR")
 	}
-	exe := filepath.Join(dir, "target.exe")
+	name := os.Getenv("HULU_SWAP_NAME")
+	if name == "" {
+		name = "target.exe"
+	}
+	exe := filepath.Join(dir, name)
 	newPath := exe + ".new"
 	if st, err := os.Stat(newPath); err != nil || st.Size() == 0 {
 		t.Fatalf("缺少待安装文件 %s：%v", newPath, err)

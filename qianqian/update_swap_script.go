@@ -2,54 +2,57 @@ package qianqian
 
 /* 换壳脚本的生成与编码（不涉及进程操作，任何平台都能编、都能测）。
 
-   3.3.92 用的是 .cmd + chcp 65001，真机上换壳没成：脚本被拉起来时是
-   DETACHED_PROCESS，没有控制台，chcp 改不动代码页，于是路径里的中文
-   按 ANSI（936）读成了乱码，move 找不到文件，静默失败，脚本自己倒是
-   删干净了——现场什么都没留下。
+   3.3.92 用 .cmd + chcp 65001 换壳，真机上没成：脚本被 DETACHED_PROCESS 拉起来时
+   根本没有控制台，chcp 改不动代码页，于是脚本里的中文路径按 936 读成乱码，
+   move 报"找不到文件"，脚本自己删干净、现场什么都没留下。
 
-   3.3.93 改成把整段 PowerShell 用 -EncodedCommand（UTF-16LE + base64）
-   传进去：参数是纯 ASCII，路径按 UTF-16 解码，跟代码页彻底无关。 */
+   3.3.93 试过 PowerShell -EncodedCommand，真机验证发现进程压根没起来
+   （GUI 子系统的父进程 + DETACHED 下 powershell.exe 活不下来），于是回到被真机
+   验证过能启动的 cmd.exe，改从根上解决编码：整份脚本按系统 ANSI 代码页
+   （简体中文 = GBK）落盘，一次 chcp 都不用。GBK 编不出来的字符（生僻字、emoji
+   路径）直接报错——宁可不换，也不冒着乱码覆盖错文件。 */
 
 import (
-	"encoding/base64"
 	"strings"
-	"unicode/utf16"
+
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-// psQuote 把一段文本变成 PowerShell 单引号字面量。单引号内的单引号要写两遍。
-func psQuote(s string) string {
-	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
-}
-
-// updateSwapScript 拼接换壳脚本。exe 是当前程序，newPath 是新版文件，
-// logPath 是给用户和排查看的过程记录。
+// updateSwapScript 生成换壳用的 .cmd 文本。
+// 每一步都往 logPath 追加一行，换壳失败时能直接看出卡在哪一步。
 func updateSwapScript(exe, newPath, logPath string) string {
+	q := func(p string) string { return `"` + p + `"` }
 	var b strings.Builder
-	b.WriteString("$ErrorActionPreference = 'Stop'\n")
-	b.WriteString("$log = " + psQuote(logPath) + "\n")
-	b.WriteString("$exe = " + psQuote(exe) + "\n")
-	b.WriteString("$new = " + psQuote(newPath) + "\n")
-	// 日志写不进去也不能让脚本挂掉，所以每一步都自己兜住异常
-	b.WriteString("function Note($m) { try { Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $m) -Encoding utf8 } catch {} }\n")
-	b.WriteString("Note '脚本启动，等旧进程退出'\n")
-	b.WriteString("Start-Sleep -Seconds 3\n")
-	// 旧进程偶尔要两三秒才彻底卸载映像，move 会撞"正在使用"，重试几次再放弃
-	b.WriteString("$ok = $false\n")
-	b.WriteString("for ($i = 1; $i -le 10; $i++) {\n")
-	b.WriteString("  try { Move-Item -LiteralPath $new -Destination $exe -Force; $ok = $true; Note ('第 ' + $i + ' 次覆盖成功'); break }\n")
-	b.WriteString("  catch { Note ('第 ' + $i + ' 次覆盖失败：' + $_.Exception.Message); Start-Sleep -Milliseconds 700 }\n")
-	b.WriteString("}\n")
-	b.WriteString("if (-not $ok) { Note '覆盖最终失败，原程序保持不动'; exit 1 }\n")
-	b.WriteString("try { Start-Process -FilePath $exe; Note '已启动新版' } catch { Note ('启动新版失败：' + $_.Exception.Message) }\n")
+	b.WriteString("@echo off\r\n")
+	b.WriteString("setlocal enabledelayedexpansion\r\n")
+	b.WriteString(`set "LOG=` + logPath + `"` + "\r\n")
+	b.WriteString(`>>"%LOG%" echo [%date% %time%] 脚本启动，等待旧进程退出` + "\r\n")
+	// ping 当 sleep 用，比 timeout 稳（timeout 需要控制台输入句柄）
+	b.WriteString("ping -n 4 127.0.0.1 >nul\r\n")
+	b.WriteString("set /a n=0\r\n")
+	b.WriteString(":retry\r\n")
+	b.WriteString("move /y " + q(newPath) + " " + q(exe) + " >nul 2>&1\r\n")
+	// .new 没了就说明移过去了；还在就再等一会儿重试
+	b.WriteString("if not exist " + q(newPath) + " goto moved\r\n")
+	b.WriteString("set /a n+=1\r\n")
+	b.WriteString(`>>"%LOG%" echo [%date% %time%] 第 !n! 次覆盖失败` + "\r\n")
+	b.WriteString("if !n! geq 10 goto failed\r\n")
+	b.WriteString("ping -n 2 127.0.0.1 >nul\r\n")
+	b.WriteString("goto retry\r\n")
+	b.WriteString(":moved\r\n")
+	b.WriteString(`>>"%LOG%" echo [%date% %time%] 覆盖成功` + "\r\n")
+	b.WriteString(`start "" ` + q(exe) + "\r\n")
+	b.WriteString(`>>"%LOG%" echo [%date% %time%] 已启动新版` + "\r\n")
+	b.WriteString("goto done\r\n")
+	b.WriteString(":failed\r\n")
+	b.WriteString(`>>"%LOG%" echo [%date% %time%] 覆盖十次都失败，原程序保持不动` + "\r\n")
+	b.WriteString(":done\r\n")
+	b.WriteString(`del "%~f0"` + "\r\n")
 	return b.String()
 }
 
-// encodePowerShell 把脚本编成 powershell.exe -EncodedCommand 要的 base64(UTF-16LE)。
-func encodePowerShell(script string) string {
-	u := utf16.Encode([]rune(script))
-	buf := make([]byte, 0, len(u)*2)
-	for _, r := range u {
-		buf = append(buf, byte(r), byte(r>>8))
-	}
-	return base64.StdEncoding.EncodeToString(buf)
+// encodeSwapScript 把脚本按系统 ANSI 代码页编码。简体中文环境下就是 GBK，
+// cmd.exe 读批处理用的正是这个代码页，所以不需要 chcp。
+func encodeSwapScript(script string) ([]byte, error) {
+	return simplifiedchinese.GBK.NewEncoder().Bytes([]byte(script))
 }
