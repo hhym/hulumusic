@@ -2,6 +2,6 @@
   "version": "3.3.93",
   "url": "https://github.com/hhym/hulumusic/releases",
   "notes": "修复一键更新在真机上换壳不生效：.cmd + chcp 在无控制台进程里改不动代码页，中文路径被按 ANSI 读成乱码，move 静默失败。改用 PowerShell -EncodedCommand（UTF-16LE），覆盖失败重试十次，过程写进 <exe>.update.log。",
-  "pkg": "https://aka.doubaocdn.com/s/EBJPI5BFF5",
-  "sha256": "a829e43b9c41efdc7d10facee8c480520af975eab6998ed9ed355244d1c932b9"
+  "pkg": "https://aka.doubaocdn.com/s/GrvDFjWUWU",
+  "sha256": "e3493532be3fca50b186dc9072fa3b2e2899a5fb784e141bf3596fef1f887106"
 }
