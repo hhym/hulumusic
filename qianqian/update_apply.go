@@ -193,7 +193,7 @@ func (a *App) ApplyUpdate() UpdateResult {
 	if err := swapAndRestart(exe, newPath); err != nil {
 		return UpdateResult{Msg: "启动安装脚本失败：" + trimErr(err)}
 	}
-	BootLine("一键更新 已拉起安装脚本，本进程即将退出")
+	BootLine("一键更新 已拉起安装脚本，本进程即将退出（过程记录见 " + exe + ".update.log）")
 	// 给前端一点时间把这句话显示出来，再退出
 	go func() {
 		time.Sleep(500 * time.Millisecond)
